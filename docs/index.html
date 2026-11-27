@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Réservation de salles – FSM</title>
+<style>
+  :root {
+    --bleu: #1e5aa0; --bleu-fonce: #154378; --bleu-clair: #e8f0fb;
+    --vert: #23864a; --rouge: #c0392b; --orange: #c77700; --gris: #6b7280;
+    --fond: #f4f6fa; --carte: #ffffff; --bord: #dde3ec; --texte: #1f2937;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Segoe UI", system-ui, -apple-system, sans-serif; background: var(--fond); color: var(--texte); font-size: 15px; }
+  header { background: var(--bleu); color: #fff; padding: 14px 20px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  header h1 { font-size: 19px; margin: 0; }
+  header small { display: block; opacity: .85; font-weight: 400; font-size: 13px; }
+  main { max-width: 1050px; margin: 0 auto; padding: 20px 16px 60px; }
+  .carte { background: var(--carte); border: 1px solid var(--bord); border-radius: 12px; padding: 20px; margin-bottom: 18px; }
+  h2 { font-size: 18px; margin: 0 0 14px; color: var(--bleu-fonce); }
+  label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 4px; color: #374151; }
+  input, select { width: 100%; padding: 9px 10px; border: 1px solid #c8d1de; border-radius: 8px; font: inherit; background: #fff; }
+  input:focus, select:focus { outline: 2px solid var(--bleu); outline-offset: -1px; }
+  .grille { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; align-items: end; }
+  button { font: inherit; font-weight: 600; border: 0; border-radius: 8px; padding: 9px 16px; cursor: pointer; color: #fff; background: var(--bleu); }
+  button:hover { filter: brightness(.92); }
+  button.vert { background: var(--vert); } button.rouge { background: var(--rouge); }
+  button.gris { background: #e5e7eb; color: var(--texte); }
+  button.petit { padding: 6px 10px; font-size: 13px; }
+  .lien { background: none; color: var(--bleu); padding: 0; text-decoration: underline; font-weight: 500; }
+  .onglets { display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: 16px; border-bottom: 2px solid var(--bord); }
+  .onglets button { background: none; color: var(--gris); border-radius: 8px 8px 0 0; padding: 10px 14px; position: relative; }
+  .onglets button.actif { color: var(--bleu); }
+  .onglets button.actif::after { content: ""; position: absolute; left: 0; right: 0; bottom: -2px; height: 3px; background: var(--bleu); border-radius: 2px; }
+  table { width: 100%; border-collapse: collapse; }
+  th { background: var(--bleu); color: #fff; text-align: left; font-size: 13px; padding: 9px 10px; }
+  td { padding: 9px 10px; border-bottom: 1px solid var(--bord); vertical-align: middle; }
+  tr:hover td { background: #f8fafd; }
+  .table-scroll { overflow-x: auto; border: 1px solid var(--bord); border-radius: 10px; }
+  .statut { font-weight: 700; font-size: 12px; padding: 3px 8px; border-radius: 20px; white-space: nowrap; }
+  .EN_ATTENTE { color: var(--orange); background: #fdf3e2; } .ACCEPTEE { color: var(--vert); background: #e5f4e9; }
+  .REFUSEE { color: var(--rouge); background: #fbe9e7; } .ANNULEE { color: var(--gris); background: #eef0f3; }
+  .vide { color: var(--gris); text-align: center; padding: 26px; }
+  .connexion { max-width: 420px; margin: 40px auto; }
+  .connexion .carte > * + * { margin-top: 12px; }
+  .message { padding: 10px 14px; border-radius: 8px; margin-bottom: 14px; font-weight: 500; }
+  .message.erreur { background: #fbe9e7; color: var(--rouge); } .message.succes { background: #e5f4e9; color: var(--vert); }
+  .actions { display: flex; gap: 6px; flex-wrap: wrap; }
+  .comptes { font-size: 13px; color: var(--gris); line-height: 1.6; }
+  .barres { display: flex; align-items: flex-end; gap: 14px; height: 220px; padding: 10px 6px 0; border-bottom: 2px solid #9ca3af; }
+  .barre { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; }
+  .barre div { width: 70%; background: var(--bleu); border-radius: 6px 6px 0 0; min-height: 2px; }
+  .barre span { font-weight: 700; margin-bottom: 4px; }
+  .noms { display: flex; gap: 14px; padding: 6px; font-size: 12px; text-align: center; color: #374151; }
+  .noms div { flex: 1; }
+  .notif { padding: 12px 14px; border-left: 4px solid var(--bleu); background: var(--bleu-clair); border-radius: 6px; margin-bottom: 8px; }
+  .notif.lue { border-left-color: #cbd5e1; background: #f8fafc; }
+  .notif small { color: var(--gris); display: block; margin-top: 3px; }
+  .cache { display: none !important; }
+  dialog { border: 0; border-radius: 12px; padding: 22px; width: min(420px, 92vw); }
+  dialog::backdrop { background: rgba(0,0,0,.4); }
+  dialog .grille { grid-template-columns: 1fr; }
+  @media (max-width: 600px) {
+    header h1 { font-size: 16px; }
+    td, th { padding: 7px; font-size: 13px; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>Réservation de salles<small>Faculté des Sciences de Monastir</small></h1>
+  <div id="entete-utilisateur" class="cache" style="text-align:right">
+    <span id="nom-utilisateur" style="margin-right:10px"></span>
+    <button class="rouge petit" onclick="deconnexion()">Déconnexion</button>
+  </div>
+</header>
+
+<main>
+  <div class="message" style="background:#fdf3e2;color:#8a5300">Version démo en ligne : les données sont enregistrées dans ce navigateur. La version complète (serveur Java) est sur GitHub.</div>
+  <div id="message" class="message cache"></div>
+
+  <!-- ====================== CONNEXION ====================== -->
+  <section id="vue-connexion" class="connexion">
+    <div class="carte">
+      <h2>Connexion</h2>
+      <form onsubmit="connexion(event)">
+        <label>Email</label><input id="c-email" type="email" required>
+        <label style="margin-top:10px">Mot de passe</label><input id="c-mdp" type="password" required>
+        <button style="width:100%;margin-top:16px">Se connecter</button>
+      </form>
+      <p style="text-align:center">Pas encore de compte ? <button class="lien" onclick="afficher('vue-inscription')">Créer un compte</button></p>
+      <div class="comptes"><b>Comptes de démonstration :</b><br>
+        Admin : admin@fsm.tn / admin123<br>Enseignant : prof@fsm.tn / prof123<br>Étudiant : ameni@fsm.tn / etud123</div>
+    </div>
+  </section>
+
+  <section id="vue-inscription" class="connexion cache">
+    <div class="carte">
+      <h2>Créer un compte</h2>
+      <form onsubmit="inscription(event)">
+        <label>Nom</label><input id="i-nom" required>
+        <label style="margin-top:10px">Prénom</label><input id="i-prenom" required>
+        <label style="margin-top:10px">Email</label><input id="i-email" type="email" required>
+        <label style="margin-top:10px">Mot de passe (6 caractères min.)</label><input id="i-mdp" type="password" required>
+        <label style="margin-top:10px">Je suis</label>
+        <select id="i-role"><option value="ETUDIANT">Étudiant</option><option value="ENSEIGNANT">Enseignant</option></select>
+        <button class="vert" style="width:100%;margin-top:16px">S'inscrire</button>
+      </form>
+      <p style="text-align:center"><button class="lien" onclick="afficher('vue-connexion')">← Retour à la connexion</button></p>
+    </div>
+  </section>
+
+  <!-- ====================== ÉTUDIANT / ENSEIGNANT ====================== -->
+  <section id="vue-utilisateur" class="cache">
+    <div class="onglets">
+      <button data-onglet="u-reserver" class="actif">Réserver une salle</button>
+      <button data-onglet="u-mes">Mes réservations</button>
+      <button data-onglet="u-notifs">Notifications</button>
+      <button data-onglet="u-profil">Mon profil</button>
+    </div>
+
+    <div id="u-reserver" class="onglet">
+      <div class="carte">
+        <h2>1. Rechercher une salle libre</h2>
+        <form class="grille" onsubmit="rechercher(event)">
+          <div><label>Date</label><input id="r-date" type="date" required></div>
+          <div><label>De</label><select id="r-debut"></select></div>
+          <div><label>À</label><select id="r-fin"></select></div>
+          <div><label>Type</label><select id="r-type">
+            <option value="">Tous</option><option value="SALLE_COURS">Salle de cours</option>
+            <option value="LABO">Laboratoire</option><option value="AMPHI">Amphithéâtre</option></select></div>
+          <div><label>Participants</label><input id="r-nb" type="number" min="1" value="10" required></div>
+          <div><button style="width:100%">Rechercher</button></div>
+        </form>
+      </div>
+      <div class="carte">
+        <h2>2. Choisir une salle</h2>
+        <div><label>Motif de la réservation</label><input id="r-motif" placeholder="Ex : révision en groupe, TP Java…"></div>
+        <div class="table-scroll" style="margin-top:12px">
+          <table><thead><tr><th>Salle</th><th>Type</th><th>Capacité</th><th>Équipements</th><th></th></tr></thead>
+          <tbody id="t-libres"><tr><td colspan="5" class="vide">Lancez une recherche pour voir les salles libres.</td></tr></tbody></table>
+        </div>
+      </div>
+    </div>
+
+    <div id="u-mes" class="onglet cache">
+      <div class="carte"><h2>Mes réservations</h2>
+        <div class="table-scroll"><table><thead><tr><th>Salle</th><th>Date</th><th>Horaire</th><th>Participants</th><th>Motif</th><th>Statut</th><th></th></tr></thead>
+        <tbody id="t-mes"></tbody></table></div></div>
+    </div>
+
+    <div id="u-notifs" class="onglet cache">
+      <div class="carte"><h2>Notifications</h2><div id="l-notifs"></div></div>
+    </div>
+
+    <div id="u-profil" class="onglet cache"></div>
+  </section>
+
+  <!-- ====================== ADMINISTRATEUR ====================== -->
+  <section id="vue-admin" class="cache">
+    <div class="onglets">
+      <button data-onglet="a-demandes" class="actif">Demandes en attente</button>
+      <button data-onglet="a-salles">Salles</button>
+      <button data-onglet="a-utilisateurs">Utilisateurs</button>
+      <button data-onglet="a-reservations">Toutes les réservations</button>
+      <button data-onglet="a-stats">Statistiques</button>
+    </div>
+
+    <div id="a-demandes" class="onglet">
+      <div class="carte"><h2>Demandes en attente de validation</h2>
+        <div class="table-scroll"><table><thead><tr><th>Demandeur</th><th>Salle</th><th>Date</th><th>Horaire</th><th>Participants</th><th>Motif</th><th></th></tr></thead>
+        <tbody id="t-demandes"></tbody></table></div></div>
+    </div>
+
+    <div id="a-salles" class="onglet cache">
+      <div class="carte">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">
+          <h2 style="margin:0">Gestion des salles</h2><button class="vert" onclick="ouvrirSalle()">+ Ajouter une salle</button></div>
+        <div class="table-scroll"><table><thead><tr><th>Nom</th><th>Type</th><th>Capacité</th><th>Équipements</th><th>État</th><th></th></tr></thead>
+        <tbody id="t-salles"></tbody></table></div></div>
+    </div>
+
+    <div id="a-utilisateurs" class="onglet cache">
+      <div class="carte"><h2>Gestion des utilisateurs</h2>
+        <div class="table-scroll"><table><thead><tr><th>Nom</th><th>Email</th><th>Rôle</th><th>État</th><th></th></tr></thead>
+        <tbody id="t-utilisateurs"></tbody></table></div></div>
+    </div>
+
+    <div id="a-reservations" class="onglet cache">
+      <div class="carte"><h2>Toutes les réservations</h2>
+        <div class="table-scroll"><table><thead><tr><th>Utilisateur</th><th>Salle</th><th>Date</th><th>Horaire</th><th>Statut</th></tr></thead>
+        <tbody id="t-toutes"></tbody></table></div></div>
+    </div>
+
+    <div id="a-stats" class="onglet cache">
+      <div class="carte"><h2>Réservations acceptées par salle</h2>
+        <div class="barres" id="g-barres"></div><div class="noms" id="g-noms"></div>
+        <div class="table-scroll" style="margin-top:18px"><table><thead><tr><th>Salle</th><th>Réservations acceptées</th><th>Heures réservées</th></tr></thead>
+        <tbody id="t-stats"></tbody></table></div></div>
+    </div>
+  </section>
+</main>
+
+<dialog id="d-salle">
+  <h2 id="d-titre">Salle</h2>
+  <form class="grille" onsubmit="enregistrerSalle(event)">
+    <input type="hidden" id="s-id">
+    <div><label>Nom</label><input id="s-nom" required></div>
+    <div><label>Type</label><select id="s-type"><option value="SALLE_COURS">Salle de cours</option><option value="LABO">Laboratoire</option><option value="AMPHI">Amphithéâtre</option></select></div>
+    <div><label>Capacité</label><input id="s-capacite" type="number" min="1" required></div>
+    <div><label>Équipements</label><input id="s-equipements"></div>
+    <div><label style="display:flex;gap:8px;align-items:center;font-weight:500"><input type="checkbox" id="s-maintenance" style="width:auto"> En maintenance</label></div>
+    <div class="actions"><button class="vert">Enregistrer</button><button type="button" class="gris" onclick="fermer('d-salle')">Annuler</button></div>
+  </form>
+</dialog>
+
+<dialog id="d-question"><p id="q-texte" style="font-weight:600;margin-top:0"></p>
+  <input id="q-champ" placeholder="Ex : salle réservée pour un examen">
+  <div class="actions" style="margin-top:14px"><button id="q-oui" class="vert">Confirmer</button><button id="q-non" class="gris">Annuler</button></div></dialog>
+
+<script>
+const TYPES = { SALLE_COURS: "Salle de cours", LABO: "Laboratoire", AMPHI: "Amphithéâtre" };
+const STATUTS = { EN_ATTENTE: "En attente", ACCEPTEE: "Acceptée", REFUSEE: "Refusée", ANNULEE: "Annulée" };
+let moi = null, sallesAdmin = [];
+
+const $ = id => document.getElementById(id);
+const esc = s => (s == null ? "" : String(s)).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const dateFr = d => d.split("-").reverse().join("/");
+const statut = s => `<span class="statut ${s}">${STATUTS[s]}</span>`;
+
+
+// ================= DÉMO EN LIGNE : le serveur Java est simulé dans le navigateur =================
+const DEMO = (() => {
+  const sha = async t => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t)))].map(b => b.toString(16).padStart(2, "0")).join("");
+  const H = { admin123: "240be518fabd2724ddb6f04eeb1da5967448d7e831c08c8fa822809f74c720a9", prof123: "00624b02e1f9b996a3278f559d5d55313552ad2c0bafc82adfd975c12df61eaf", etud123: "8285f134eeefb1b59dcde5eb4c322e5939f52e053480b9d3757517d3b93e20bb" };
+  const init = () => ({ seq: 10,
+    users: [[1,"Admin","FSM","admin@fsm.tn",H.admin123,"ADMIN"],[2,"Ben Ali","Mohamed","prof@fsm.tn",H.prof123,"ENSEIGNANT"],[3,"Rjab","Ameni","ameni@fsm.tn",H.etud123,"ETUDIANT"],
+            [4,"Jebabli","Youssef","youssef@fsm.tn",H.etud123,"ETUDIANT"],[5,"Azzouzi","Sirine","sirine@fsm.tn",H.etud123,"ETUDIANT"]]
+            .map(([id,nom,prenom,email,mdp,role]) => ({ id, nom, prenom, email, mdp, role, actif: true })),
+    salles: [[6,"Salle A1","SALLE_COURS",40,"Tableau, Data show",false],[7,"Salle A2","SALLE_COURS",30,"Tableau",false],[8,"Labo Info 1","LABO",25,"25 PC, Data show",false],
+             [9,"Labo Info 2","LABO",20,"20 PC",true],[10,"Amphi B","AMPHI",200,"Micro, Data show",false]]
+            .map(([id,nom,type,capacite,equipements,enMaintenance]) => ({ id, nom, type, capacite, equipements, enMaintenance })),
+    res: [], notifs: [] });
+  let db, moiId = null;
+  try { db = JSON.parse(localStorage.getItem("demo-reservation")) || init(); } catch (e) { db = init(); }
+  const save = () => { try { localStorage.setItem("demo-reservation", JSON.stringify(db)); } catch (e) {} };
+  const err = m => { throw new Error(m); };
+  const user = id => db.users.find(u => u.id === id);
+  const salle = id => db.salles.find(s => s.id === id);
+  const pub = u => ({ id: u.id, nom: u.nom, prenom: u.prenom, email: u.email, role: u.role, actif: u.actif });
+  const vue = r => { const u = user(r.uid), s = salle(r.sid);
+    return { id: r.id, utilisateur: u ? u.prenom + " " + u.nom : "?", role: u ? u.role : "", salle: s ? s.nom : "?", date: r.date, debut: r.debut, fin: r.fin,
+             participants: r.nb, motif: r.motif, statut: r.statut, motifRefus: r.motifRefus || null }; };
+  const chev = (a, b) => a.sid === b.sid && a.date === b.date && a.debut < b.fin && b.debut < a.fin;
+  const conflits = (r, statut) => db.res.filter(e => e.id !== r.id && e.statut === statut && chev(r, e));
+  const notifier = (uid, message) => db.notifs.push({ id: ++db.seq, uid, message, date: new Date().toLocaleString("fr-FR").slice(0, 16), lue: false });
+  const decrire = r => `${salle(r.sid).nom} le ${dateFr(r.date)} de ${r.debut} à ${r.fin}`;
+  const tri = l => l.sort((a, b) => b.date.localeCompare(a.date) || a.debut.localeCompare(b.debut));
+  const refuser = (r, motif) => { r.statut = "REFUSEE"; r.motifRefus = motif; notifier(r.uid, `Votre réservation ${decrire(r)} est refusée. Motif : ${motif}`); };
+  const moi = () => { const u = user(moiId); if (!u || !u.actif) err("Veuillez vous connecter."); return u; };
+  const admin = () => { const u = moi(); if (u.role !== "ADMIN") err("Accès réservé à l'administrateur."); return u; };
+  const routes = {
+    async connexion(p) { const u = db.users.find(x => x.email.toLowerCase() === (p.email || "").trim().toLowerCase());
+      if (!u || u.mdp !== await sha(p.motDePasse || "")) err("Email ou mot de passe incorrect.");
+      if (!u.actif) err("Votre compte est bloqué. Contactez l'administrateur."); moiId = u.id; return pub(u); },
+    async inscription(p) { if (!p.nom.trim() || !p.prenom.trim() || !p.email.trim()) err("Tous les champs sont obligatoires.");
+      if (!/^[\w.+-]+@[\w-]+(\.[\w-]+)+$/.test(p.email)) err("Adresse email invalide.");
+      if (p.motDePasse.length < 6) err("Le mot de passe doit contenir au moins 6 caractères.");
+      if (db.users.some(u => u.email.toLowerCase() === p.email.toLowerCase())) err("Cet email est déjà utilisé.");
+      db.users.push({ id: ++db.seq, nom: p.nom.trim(), prenom: p.prenom.trim(), email: p.email.trim(), mdp: await sha(p.motDePasse), role: p.role === "ENSEIGNANT" ? "ENSEIGNANT" : "ETUDIANT", actif: true });
+      return { ok: true }; },
+    deconnexion() { moiId = null; return { ok: true }; },
+    moi() { return pub(moi()); },
+    async profil(p) { const u = moi(); if (!p.nom.trim() || !p.prenom.trim()) err("Nom et prénom obligatoires.");
+      u.nom = p.nom.trim(); u.prenom = p.prenom.trim();
+      if (p.motDePasse) { if (p.motDePasse.length < 6) err("Le mot de passe doit contenir au moins 6 caractères."); u.mdp = await sha(p.motDePasse); }
+      return pub(u); },
+    "salles-libres"(p) { moi(); if (!(p.debut < p.fin)) err("L'heure de début doit être avant l'heure de fin.");
+      return db.salles.filter(s => !s.enMaintenance && s.capacite >= +p.participants && (!p.type || s.type === p.type)
+        && !conflits({ id: 0, sid: s.id, date: p.date, debut: p.debut, fin: p.fin }, "ACCEPTEE").length).sort((a, b) => a.nom.localeCompare(b.nom)); },
+    reserver(p) { const u = moi(), s = salle(+p.salle);
+      const r = { id: 0, uid: u.id, sid: s.id, date: p.date, debut: p.debut, fin: p.fin, nb: +p.participants, motif: p.motif, statut: "EN_ATTENTE" };
+      if (!(r.debut < r.fin)) err("L'heure de début doit être avant l'heure de fin.");
+      if (s.enMaintenance) err(`La salle ${s.nom} est en maintenance.`);
+      if (!(r.nb > 0)) err("Le nombre de participants doit être positif.");
+      if (r.nb > s.capacite) err(`Nombre de participants (${r.nb}) supérieur à la capacité de la salle (${s.capacite}).`);
+      if (new Date(r.date + "T" + r.debut) <= new Date()) err("Impossible de réserver une date ou une heure déjà passée.");
+      if (u.role === "ETUDIANT" && db.res.filter(x => x.uid === u.id && x.statut === "EN_ATTENTE").length >= 2) err("Vous avez déjà 2 demandes en attente. Attendez leur traitement.");
+      if (conflits(r, "ACCEPTEE").length) err("Conflit : la salle est déjà réservée sur ce créneau.");
+      r.id = ++db.seq;
+      if (u.role === "ENSEIGNANT") { r.statut = "ACCEPTEE"; db.res.push(r); conflits(r, "EN_ATTENTE").forEach(e => refuser(e, "Salle attribuée en priorité à un enseignant")); }
+      else db.res.push(r);
+      return { statut: r.statut }; },
+    "mes-reservations"() { const u = moi(); return tri(db.res.filter(r => r.uid === u.id)).map(vue); },
+    annuler(p) { const u = moi(), r = db.res.find(x => x.id === +p.id);
+      if (!r || (r.uid !== u.id && u.role !== "ADMIN")) err("Cette réservation ne vous appartient pas.");
+      if (!["EN_ATTENTE", "ACCEPTEE"].includes(r.statut)) err("Cette réservation ne peut plus être annulée.");
+      if (new Date(r.date + "T" + r.debut) - Date.now() < 2 * 3600e3) err("Annulation impossible : moins de 2 heures avant le début.");
+      r.statut = "ANNULEE"; return { ok: true }; },
+    notifications() { const u = moi(); const l = db.notifs.filter(n => n.uid === u.id).reverse().map(n => ({ ...n }));
+      db.notifs.forEach(n => { if (n.uid === u.id) n.lue = true; }); return l; },
+    "admin/demandes"() { admin(); return db.res.filter(r => r.statut === "EN_ATTENTE").sort((a, b) => a.date.localeCompare(b.date) || a.debut.localeCompare(b.debut)).map(vue); },
+    "admin/valider"(p) { admin(); const r = db.res.find(x => x.id === +p.id);
+      if (!r || r.statut !== "EN_ATTENTE") err("Seules les demandes en attente peuvent être validées.");
+      if (salle(r.sid).enMaintenance) err("La salle est en maintenance.");
+      if (conflits(r, "ACCEPTEE").length) err("Conflit : la salle est déjà réservée sur ce créneau.");
+      r.statut = "ACCEPTEE"; notifier(r.uid, `Votre réservation ${decrire(r)} est acceptée.`);
+      conflits(r, "EN_ATTENTE").forEach(e => refuser(e, "Salle déjà attribuée sur ce créneau")); return { ok: true }; },
+    "admin/refuser"(p) { admin(); const r = db.res.find(x => x.id === +p.id);
+      if (!r || r.statut !== "EN_ATTENTE") err("Seules les demandes en attente peuvent être refusées.");
+      if (!(p.motif || "").trim()) err("Veuillez indiquer le motif du refus."); refuser(r, p.motif.trim()); return { ok: true }; },
+    "admin/reservations"() { admin(); return tri([...db.res]).map(vue); },
+    "admin/statistiques"() { admin(); return db.salles.map(s => { const a = db.res.filter(r => r.sid === s.id && r.statut === "ACCEPTEE");
+      const h = a.reduce((t, r) => t + ((+r.fin.slice(0,2)*60 + +r.fin.slice(3)) - (+r.debut.slice(0,2)*60 + +r.debut.slice(3))) / 60, 0);
+      return { salle: s.nom, nombre: a.length, heures: h.toFixed(1) }; }).sort((a, b) => b.nombre - a.nombre); },
+    "admin/salles"() { admin(); return [...db.salles].sort((a, b) => a.nom.localeCompare(b.nom)); },
+    "admin/salle-enregistrer"(p) { admin(); if (!p.nom.trim()) err("Le nom de la salle est obligatoire."); if (!(+p.capacite > 0)) err("La capacité doit être positive.");
+      const v = { nom: p.nom.trim(), type: p.type, capacite: +p.capacite, equipements: p.equipements.trim(), enMaintenance: p.enMaintenance === "true" };
+      if (p.id) Object.assign(salle(+p.id), v); else db.salles.push({ id: ++db.seq, ...v }); return { ok: true }; },
+    "admin/salle-supprimer"(p) { admin(); db.salles = db.salles.filter(s => s.id !== +p.id); db.res = db.res.filter(r => r.sid !== +p.id); return { ok: true }; },
+    "admin/utilisateurs"() { admin(); return [...db.users].sort((a, b) => a.role.localeCompare(b.role) || a.nom.localeCompare(b.nom)).map(pub); },
+    "admin/utilisateur-etat"(p) { admin(); const u = user(+p.id); if (u.role === "ADMIN") err("Impossible de bloquer un administrateur."); u.actif = p.actif === "true"; return { ok: true }; },
+    "admin/utilisateur-supprimer"(p) { admin(); const u = user(+p.id); if (u.role === "ADMIN") err("Impossible de supprimer un administrateur.");
+      db.users = db.users.filter(x => x.id !== u.id); db.res = db.res.filter(r => r.uid !== u.id); return { ok: true }; }
+  };
+  return async (chemin, donnees) => {
+    const [route, q] = chemin.split("?");
+    const p = Object.fromEntries(new URLSearchParams(q || (donnees ? new URLSearchParams(donnees) : "")));
+    if (!routes[route]) err("Page introuvable.");
+    const r = await routes[route](p); save(); return JSON.parse(JSON.stringify(r));
+  };
+})();
+async function api(chemin, donnees) { return DEMO(chemin, donnees); }
+
+function message(texte, type = "succes") {
+  const m = $("message");
+  m.textContent = texte; m.className = "message " + type;
+  clearTimeout(m._t); m._t = setTimeout(() => m.classList.add("cache"), 5000);
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+const erreur = e => message(e.message, "erreur");
+
+function afficher(vue) {
+  ["vue-connexion", "vue-inscription", "vue-utilisateur", "vue-admin"].forEach(v => $(v).classList.toggle("cache", v !== vue));
+  $("message").classList.add("cache");
+}
+
+// ---------- onglets
+document.querySelectorAll(".onglets").forEach(barre => barre.addEventListener("click", e => {
+  const b = e.target.closest("button[data-onglet]"); if (!b) return;
+  barre.querySelectorAll("button").forEach(x => x.classList.toggle("actif", x === b));
+  const section = barre.parentElement;
+  section.querySelectorAll(".onglet").forEach(o => o.classList.toggle("cache", o.id !== b.dataset.onglet));
+  charger(b.dataset.onglet);
+}));
+
+function charger(onglet) {
+  const f = { "u-mes": chargerMes, "u-notifs": chargerNotifs, "u-profil": chargerProfil, "a-demandes": chargerDemandes,
+              "a-salles": chargerSalles, "a-utilisateurs": chargerUtilisateurs, "a-reservations": chargerToutes, "a-stats": chargerStats }[onglet];
+  if (f) f().catch(erreur);
+}
+
+// ---------- connexion
+async function connexion(e) {
+  e.preventDefault();
+  try { moi = await api("connexion", { email: $("c-email").value, motDePasse: $("c-mdp").value }); demarrer(); }
+  catch (er) { erreur(er); }
+}
+async function inscription(e) {
+  e.preventDefault();
+  try {
+    await api("inscription", { nom: $("i-nom").value, prenom: $("i-prenom").value, email: $("i-email").value,
+                               motDePasse: $("i-mdp").value, role: $("i-role").value });
+    afficher("vue-connexion"); $("c-email").value = $("i-email").value;
+    message("Compte créé. Vous pouvez vous connecter.");
+  } catch (er) { erreur(er); }
+}
+async function deconnexion() {
+  await api("deconnexion", {}); moi = null;
+  $("entete-utilisateur").classList.add("cache"); afficher("vue-connexion");
+}
+function demarrer() {
+  $("entete-utilisateur").classList.remove("cache");
+  const roles = { ADMIN: "Administrateur", ENSEIGNANT: "Enseignant", ETUDIANT: "Étudiant" };
+  $("nom-utilisateur").textContent = `${moi.prenom} ${moi.nom} · ${roles[moi.role]}`;
+  if (moi.role === "ADMIN") { afficher("vue-admin"); chargerDemandes().catch(erreur); }
+  else afficher("vue-utilisateur");
+}
+
+// ---------- étudiant / enseignant
+function initCreneaux() {
+  for (let m = 8 * 60; m <= 18 * 60; m += 30) {
+    const h = String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0");
+    $("r-debut").add(new Option(h, h)); $("r-fin").add(new Option(h, h));
+  }
+  $("r-debut").value = "08:30"; $("r-fin").value = "10:00";
+  const demain = new Date(Date.now() + 86400000);
+  $("r-date").value = demain.toISOString().slice(0, 10);
+  $("r-date").min = new Date().toISOString().slice(0, 10);
+}
+async function rechercher(e) {
+  e && e.preventDefault();
+  try {
+    const salles = await api("salles-libres?" + new URLSearchParams({ date: $("r-date").value, debut: $("r-debut").value,
+                      fin: $("r-fin").value, type: $("r-type").value, participants: $("r-nb").value }));
+    $("t-libres").innerHTML = salles.length ? salles.map(s => `<tr><td><b>${esc(s.nom)}</b></td><td>${TYPES[s.type]}</td>
+        <td>${s.capacite} places</td><td>${esc(s.equipements)}</td>
+        <td><button class="vert petit" onclick="reserver(${s.id}, '${esc(s.nom)}')">Réserver</button></td></tr>`).join("")
+      : `<tr><td colspan="5" class="vide">Aucune salle libre pour ces critères.</td></tr>`;
+  } catch (er) { erreur(er); }
+}
+async function reserver(id, nom) {
+  try {
+    const r = await api("reserver", { salle: id, date: $("r-date").value, debut: $("r-debut").value, fin: $("r-fin").value,
+                                       participants: $("r-nb").value, motif: $("r-motif").value });
+    message(r.statut === "ACCEPTEE" ? `Réservation de ${nom} acceptée.` : `Demande pour ${nom} envoyée : en attente de validation par l'administrateur.`);
+    $("r-motif").value = ""; rechercher();
+  } catch (er) { erreur(er); }
+}
+async function chargerMes() {
+  const l = await api("mes-reservations");
+  $("t-mes").innerHTML = l.length ? l.map(r => `<tr><td><b>${esc(r.salle)}</b></td><td>${dateFr(r.date)}</td><td>${r.debut} – ${r.fin}</td>
+      <td>${r.participants}</td><td>${esc(r.motif)}${r.motifRefus ? `<br><small style="color:var(--rouge)">Refus : ${esc(r.motifRefus)}</small>` : ""}</td>
+      <td>${statut(r.statut)}</td>
+      <td>${["EN_ATTENTE", "ACCEPTEE"].includes(r.statut) ? `<button class="rouge petit" onclick="annuler(${r.id})">Annuler</button>` : ""}</td></tr>`).join("")
+    : `<tr><td colspan="7" class="vide">Aucune réservation pour le moment.</td></tr>`;
+}
+async function annuler(id) {
+  if (!await demander("Annuler cette réservation ?")) return;
+  try { await api("annuler", { id }); message("Réservation annulée."); chargerMes(); } catch (er) { erreur(er); }
+}
+async function chargerNotifs() {
+  const l = await api("notifications");
+  $("l-notifs").innerHTML = l.length ? l.map(n => `<div class="notif ${n.lue ? "lue" : ""}">${esc(n.message)}<small>${n.date}</small></div>`).join("")
+    : `<p class="vide">Aucune notification.</p>`;
+}
+async function chargerProfil() {
+  $("u-profil").innerHTML = `<div class="carte" style="max-width:460px"><h2>Mon profil</h2>
+    <form class="grille" style="grid-template-columns:1fr" onsubmit="enregistrerProfil(event)">
+      <div><label>Nom</label><input id="p-nom" value="${esc(moi.nom)}" required></div>
+      <div><label>Prénom</label><input id="p-prenom" value="${esc(moi.prenom)}" required></div>
+      <div><label>Email</label><input value="${esc(moi.email)}" disabled></div>
+      <div><label>Nouveau mot de passe (facultatif)</label><input id="p-mdp" type="password"></div>
+      <div><button>Enregistrer</button></div></form></div>`;
+}
+async function enregistrerProfil(e) {
+  e.preventDefault();
+  try { moi = await api("profil", { nom: $("p-nom").value, prenom: $("p-prenom").value, motDePasse: $("p-mdp").value });
+        demarrer(); message("Profil modifié."); } catch (er) { erreur(er); }
+}
+
+// ---------- administrateur
+async function chargerDemandes() {
+  const l = await api("admin/demandes");
+  $("t-demandes").innerHTML = l.length ? l.map(r => `<tr><td><b>${esc(r.utilisateur)}</b><br><small>${r.role === "ENSEIGNANT" ? "Enseignant" : "Étudiant"}</small></td>
+      <td>${esc(r.salle)}</td><td>${dateFr(r.date)}</td><td>${r.debut} – ${r.fin}</td><td>${r.participants}</td><td>${esc(r.motif)}</td>
+      <td class="actions"><button class="vert petit" onclick="valider(${r.id})">Valider</button>
+          <button class="rouge petit" onclick="refuser(${r.id})">Refuser</button></td></tr>`).join("")
+    : `<tr><td colspan="7" class="vide">Aucune demande en attente.</td></tr>`;
+}
+async function valider(id) {
+  try { await api("admin/valider", { id }); message("Demande validée : l'utilisateur est notifié."); chargerDemandes(); } catch (er) { erreur(er); }
+}
+async function refuser(id) {
+  const motif = await demander("Motif du refus :", true); if (motif === null) return;
+  try { await api("admin/refuser", { id, motif }); message("Demande refusée."); chargerDemandes(); } catch (er) { erreur(er); }
+}
+async function chargerSalles() {
+  sallesAdmin = await api("admin/salles");
+  $("t-salles").innerHTML = sallesAdmin.map(s => `<tr><td><b>${esc(s.nom)}</b></td><td>${TYPES[s.type]}</td><td>${s.capacite}</td><td>${esc(s.equipements)}</td>
+      <td>${s.enMaintenance ? '<span class="statut REFUSEE">Maintenance</span>' : '<span class="statut ACCEPTEE">Disponible</span>'}</td>
+      <td class="actions"><button class="petit" onclick="ouvrirSalle(${s.id})">Modifier</button>
+          <button class="rouge petit" onclick="supprimerSalle(${s.id})">Supprimer</button></td></tr>`).join("");
+}
+function ouvrirSalle(id) {
+  const s = sallesAdmin.find(x => x.id === id) || { id: "", nom: "", type: "SALLE_COURS", capacite: 30, equipements: "", enMaintenance: false };
+  $("d-titre").textContent = id ? "Modifier la salle" : "Ajouter une salle";
+  $("s-id").value = s.id; $("s-nom").value = s.nom; $("s-type").value = s.type; $("s-capacite").value = s.capacite;
+  $("s-equipements").value = s.equipements || ""; $("s-maintenance").checked = s.enMaintenance;
+  $("d-salle").showModal();
+}
+const fermer = id => $(id).close();
+function demander(question, avecTexte) {
+  return new Promise(ok => {
+    $("q-texte").textContent = question; $("q-champ").value = ""; $("q-champ").classList.toggle("cache", !avecTexte);
+    const d = $("d-question"); d.showModal();
+    $("q-oui").onclick = () => { d.close(); ok(avecTexte ? $("q-champ").value : true); };
+    $("q-non").onclick = () => { d.close(); ok(avecTexte ? null : false); };
+  });
+}
+async function enregistrerSalle(e) {
+  e.preventDefault();
+  try {
+    await api("admin/salle-enregistrer", { id: $("s-id").value, nom: $("s-nom").value, type: $("s-type").value,
+      capacite: $("s-capacite").value, equipements: $("s-equipements").value, enMaintenance: $("s-maintenance").checked });
+    fermer("d-salle"); message("Salle enregistrée."); chargerSalles();
+  } catch (er) { erreur(er); }
+}
+async function supprimerSalle(id) {
+  if (!await demander("Supprimer cette salle et ses réservations ?")) return;
+  try { await api("admin/salle-supprimer", { id }); message("Salle supprimée."); chargerSalles(); } catch (er) { erreur(er); }
+}
+async function chargerUtilisateurs() {
+  const l = await api("admin/utilisateurs");
+  const roles = { ADMIN: "Administrateur", ENSEIGNANT: "Enseignant", ETUDIANT: "Étudiant" };
+  $("t-utilisateurs").innerHTML = l.map(u => `<tr><td><b>${esc(u.prenom)} ${esc(u.nom)}</b></td><td>${esc(u.email)}</td><td>${roles[u.role]}</td>
+      <td>${u.actif ? '<span class="statut ACCEPTEE">Actif</span>' : '<span class="statut REFUSEE">Bloqué</span>'}</td>
+      <td class="actions">${u.role === "ADMIN" ? "" : `${u.actif ? `<button class="petit gris" onclick="etat(${u.id}, false)">Bloquer</button>`
+                                                            : `<button class="vert petit" onclick="etat(${u.id}, true)">Activer</button>`}
+          <button class="rouge petit" onclick="supprimerUtilisateur(${u.id})">Supprimer</button>`}</td></tr>`).join("");
+}
+async function etat(id, actif) {
+  try { await api("admin/utilisateur-etat", { id, actif }); chargerUtilisateurs(); } catch (er) { erreur(er); }
+}
+async function supprimerUtilisateur(id) {
+  if (!await demander("Supprimer cet utilisateur ?")) return;
+  try { await api("admin/utilisateur-supprimer", { id }); message("Utilisateur supprimé."); chargerUtilisateurs(); } catch (er) { erreur(er); }
+}
+async function chargerToutes() {
+  const l = await api("admin/reservations");
+  $("t-toutes").innerHTML = l.length ? l.map(r => `<tr><td>${esc(r.utilisateur)}</td><td>${esc(r.salle)}</td><td>${dateFr(r.date)}</td>
+      <td>${r.debut} – ${r.fin}</td><td>${statut(r.statut)}</td></tr>`).join("")
+    : `<tr><td colspan="5" class="vide">Aucune réservation.</td></tr>`;
+}
+async function chargerStats() {
+  const l = await api("admin/statistiques");
+  const max = Math.max(1, ...l.map(s => s.nombre));
+  $("g-barres").innerHTML = l.map(s => `<div class="barre"><span>${s.nombre}</span><div style="height:${s.nombre / max * 85}%"></div></div>`).join("");
+  $("g-noms").innerHTML = l.map(s => `<div>${esc(s.salle)}</div>`).join("");
+  $("t-stats").innerHTML = l.map(s => `<tr><td>${esc(s.salle)}</td><td>${s.nombre}</td><td>${s.heures} h</td></tr>`).join("");
+}
+
+// ---------- démarrage : session déjà ouverte ?
+initCreneaux();
+api("moi").then(u => { moi = u; demarrer(); }).catch(() => afficher("vue-connexion"));
+</script>
+</body>
+</html>
