@@ -1,0 +1,86 @@
+package reservation.util;
+
+import reservation.model.*;
+
+import java.io.*;
+import java.util.ArrayList;
+import java.util.List;
+
+/** Stockage local des données dans un fichier (utilisé quand Oracle n'est pas disponible). */
+public class LocalStore implements Serializable {
+    private static final long serialVersionUID = 1L;
+    private static final File FICHIER = new File(
+            System.getenv("DATA_DIR") != null ? System.getenv("DATA_DIR") : System.getProperty("user.home"),
+            "reservation_salles_data.ser");
+    private static LocalStore instance;
+
+    public final List<Utilisateur> utilisateurs = new ArrayList<>();
+    public final List<Salle> salles = new ArrayList<>();
+    public final List<Reservation> reservations = new ArrayList<>();
+    public final List<Notification> notifications = new ArrayList<>();
+    public List<Reclamation> reclamations = new ArrayList<>();
+    private int compteur = 0;
+
+    private LocalStore() { }
+
+    public static synchronized LocalStore get() {
+        if (instance == null) {
+            byte[] donnees = BaseEnLigne.active() ? BaseEnLigne.lire() : null;
+            if (donnees == null && FICHIER.exists()) {
+                try { donnees = java.nio.file.Files.readAllBytes(FICHIER.toPath()); } catch (IOException e) { donnees = null; }
+            }
+            if (donnees != null) {
+                try (ObjectInputStream in = new ObjectInputStream(new ByteArrayInputStream(donnees))) {
+                    instance = (LocalStore) in.readObject();
+                    if (instance.reclamations == null) instance.reclamations = new ArrayList<>();   // ancien fichier
+                } catch (Exception e) {
+                    instance = null;
+                }
+            }
+            if (instance == null) {
+                instance = new LocalStore();
+                instance.donneesDeTest();
+                instance.sauvegarder();
+            }
+        }
+        return instance;
+    }
+
+    public synchronized int nouvelId() { return ++compteur; }
+
+    public synchronized void sauvegarder() {
+        try {
+            ByteArrayOutputStream b = new ByteArrayOutputStream();
+            try (ObjectOutputStream out = new ObjectOutputStream(b)) { out.writeObject(this); }
+            if (BaseEnLigne.active()) BaseEnLigne.ecrire(b.toByteArray());     // site en ligne : base PostgreSQL
+            else java.nio.file.Files.write(FICHIER.toPath(), b.toByteArray());
+        } catch (Exception e) {
+            System.err.println("Sauvegarde impossible : " + e.getMessage());
+        }
+    }
+
+    private void donneesDeTest() {
+        String mdpAdmin = System.getenv("ADMIN_PASSWORD");
+        String admin = PasswordUtil.hacher(mdpAdmin != null && !mdpAdmin.isBlank() ? mdpAdmin : "admin123"),
+               prof = PasswordUtil.hacher("prof123"), etud = PasswordUtil.hacher("etud123");
+        utilisateurs.add(new Administrateur(nouvelId(), "Admin", "FSM", "admin@fsm.tn", admin, true));
+        if (!BaseEnLigne.active()) {   // comptes d'exemple seulement en local ; en ligne, chacun crée son compte
+        utilisateurs.add(new Enseignant(nouvelId(), "Ben Ali", "Mohamed", "prof@fsm.tn", prof, true));
+        utilisateurs.add(new Etudiant(nouvelId(), "Rjab", "Ameni", "ameni@fsm.tn", etud, true));
+        utilisateurs.add(new Etudiant(nouvelId(), "Jebabli", "Youssef", "youssef@fsm.tn", etud, true));
+        utilisateurs.add(new Etudiant(nouvelId(), "Azzouzi", "Sirine", "sirine@fsm.tn", etud, true));
+        }
+        // salles réelles de la FSM, tirées des emplois du temps (capacité estimée, modifiable par l'admin)
+        for (String n : EmploiDuTemps.get().getSalles()) {
+            TypeSalle t = n.contains("AMPHI") ? TypeSalle.AMPHI
+                    : n.matches(".*(LABO|TP|INFO|PHYS|CHIM|SIGNAL|LAB|ELEC).*") ? TypeSalle.LABO : TypeSalle.SALLE_COURS;
+            salles.add(new Salle(nouvelId(), n, t, t == TypeSalle.AMPHI ? 200 : t == TypeSalle.LABO ? 25 : 40, "Capacité estimée", false));
+        }
+        if (salles.isEmpty()) {   // pas d'emplois du temps : salles d'exemple
+            salles.add(new Salle(nouvelId(), "Salle A1", TypeSalle.SALLE_COURS, 40, "Tableau, Data show", false));
+            salles.add(new Salle(nouvelId(), "Salle A2", TypeSalle.SALLE_COURS, 30, "Tableau", false));
+            salles.add(new Salle(nouvelId(), "Labo Info 1", TypeSalle.LABO, 25, "25 PC, Data show", false));
+            salles.add(new Salle(nouvelId(), "Amphi B", TypeSalle.AMPHI, 200, "Micro, Data show", false));
+        }
+    }
+}

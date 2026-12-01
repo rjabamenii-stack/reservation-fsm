@@ -1,0 +1,328 @@
+package reservation.web;
+
+import com.sun.net.httpserver.HttpExchange;
+import com.sun.net.httpserver.HttpServer;
+import reservation.controller.*;
+import reservation.model.*;
+import reservation.util.DBConnection;
+import reservation.util.EmploiDuTemps;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.InetSocketAddress;
+import java.net.URLDecoder;
+import java.nio.charset.StandardCharsets;
+import java.security.SecureRandom;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.util.*;
+
+/**
+ * Version Web de la plateforme : serveur HTTP intégré à Java (aucune bibliothèque à installer).
+ * Lancer cette classe puis ouvrir http://localhost:8080 dans le navigateur.
+ */
+public class WebServer {
+    private final AuthController auth = new AuthController();
+    private final ReservationController resCtrl = new ReservationController();
+    private final AdminController adminCtrl = new AdminController();
+    private final ReclamationController reclCtrl = new ReclamationController();
+    private final Map<String, Integer> sessions = new HashMap<>();   // jeton -> id utilisateur
+    private final SecureRandom random = new SecureRandom();
+
+    public static void main(String[] args) throws IOException {
+        int port = Integer.parseInt(Optional.ofNullable(System.getenv("PORT")).orElse("8080"));
+        System.out.println(DBConnection.estLocal() ? "Mode local (fichier)" : "Base Oracle connectée");
+        HttpServer serveur = HttpServer.create(new InetSocketAddress(port), 0);
+        serveur.createContext("/", new WebServer()::traiter);
+        serveur.start();
+        System.out.println("Site disponible sur http://localhost:" + port);
+    }
+
+    // ---------------------------------------------------------------- utilitaires HTTP
+    private static class Erreur extends Exception {
+        final int code;
+        Erreur(int code, String msg) { super(msg); this.code = code; }
+    }
+
+    private Map<String, String> parametres(HttpExchange ex) throws IOException {
+        Map<String, String> p = new HashMap<>();
+        String q = ex.getRequestURI().getRawQuery();
+        lire(q, p);
+        if ("POST".equals(ex.getRequestMethod())) {
+            lire(new String(ex.getRequestBody().readAllBytes(), StandardCharsets.UTF_8), p);
+        }
+        return p;
+    }
+
+    private void lire(String s, Map<String, String> p) {
+        if (s == null || s.isEmpty()) return;
+        for (String paire : s.split("&")) {
+            int i = paire.indexOf('=');
+            if (i < 0) continue;
+            p.put(URLDecoder.decode(paire.substring(0, i), StandardCharsets.UTF_8),
+                  URLDecoder.decode(paire.substring(i + 1), StandardCharsets.UTF_8));
+        }
+    }
+
+    private void envoyer(HttpExchange ex, int code, String type, byte[] corps) throws IOException {
+        ex.getResponseHeaders().set("Content-Type", type);
+        ex.getResponseHeaders().set("Cache-Control", "no-store");
+        ex.sendResponseHeaders(code, corps.length);
+        try (OutputStream os = ex.getResponseBody()) { os.write(corps); }
+    }
+
+    private void json(HttpExchange ex, int code, String json) throws IOException {
+        envoyer(ex, code, "application/json; charset=utf-8", json.getBytes(StandardCharsets.UTF_8));
+    }
+
+    private String jeton(HttpExchange ex) {
+        String c = ex.getRequestHeaders().getFirst("Cookie");
+        if (c == null) return null;
+        for (String part : c.split(";")) {
+            String t = part.trim();
+            if (t.startsWith("session=")) return t.substring(8);
+        }
+        return null;
+    }
+
+    private Utilisateur connecte(HttpExchange ex) throws Exception {
+        Integer id = sessions.get(jeton(ex));
+        if (id == null) throw new Erreur(401, "Veuillez vous connecter.");
+        for (Utilisateur u : adminCtrl.listerUtilisateurs())
+            if (u.getId() == id && u.isActif()) return u;
+        throw new Erreur(401, "Session expirée.");
+    }
+
+    private Utilisateur admin(HttpExchange ex) throws Exception {
+        Utilisateur u = connecte(ex);
+        if (u.getRole() != Role.ADMIN) throw new Erreur(403, "Accès réservé à l'administrateur.");
+        return u;
+    }
+
+    private static int entier(Map<String, String> p, String cle) throws Erreur {
+        try { return Integer.parseInt(p.get(cle)); }
+        catch (Exception e) { throw new Erreur(400, "Valeur invalide : " + cle); }
+    }
+
+    private static String texte(Map<String, String> p, String cle) {
+        return p.getOrDefault(cle, "");
+    }
+
+    private Reservation reservationParId(int id) throws Exception {
+        for (Reservation r : resCtrl.toutesLesReservations()) if (r.getId() == id) return r;
+        throw new Erreur(404, "Réservation introuvable.");
+    }
+
+    private Salle salleParId(int id) throws Exception {
+        for (Salle s : adminCtrl.listerSalles()) if (s.getId() == id) return s;
+        throw new Erreur(404, "Salle introuvable.");
+    }
+
+    private Utilisateur utilisateurParId(int id) throws Exception {
+        for (Utilisateur u : adminCtrl.listerUtilisateurs()) if (u.getId() == id) return u;
+        throw new Erreur(404, "Utilisateur introuvable.");
+    }
+
+    private static final String OK = "{\"ok\":true}";
+
+    // ---------------------------------------------------------------- routes
+    private void traiter(HttpExchange ex) throws IOException {
+        String chemin = ex.getRequestURI().getPath();
+        try {
+            if (chemin.endsWith("/emplois.json")) {
+                envoyer(ex, 200, "application/json; charset=utf-8", EmploiDuTemps.get().getJson().getBytes(StandardCharsets.UTF_8));
+                return;
+            }
+            if (!chemin.startsWith("/api/")) { page(ex); return; }
+            Map<String, String> p = parametres(ex);
+            String reponse = api(ex, chemin, p);
+            json(ex, 200, reponse);
+        } catch (Erreur e) {
+            json(ex, e.code, "{\"erreur\":" + Json.str(e.getMessage()) + "}");
+        } catch (ReservationException e) {
+            json(ex, 400, "{\"erreur\":" + Json.str(e.getMessage()) + "}");
+        } catch (Exception e) {
+            e.printStackTrace();
+            json(ex, 500, "{\"erreur\":" + Json.str("Erreur serveur : " + e.getMessage()) + "}");
+        }
+    }
+
+    private void page(HttpExchange ex) throws IOException {
+        try (InputStream in = WebServer.class.getResourceAsStream("index.html")) {
+            if (in == null) { envoyer(ex, 404, "text/plain", "index.html introuvable".getBytes()); return; }
+            envoyer(ex, 200, "text/html; charset=utf-8", in.readAllBytes());
+        }
+    }
+
+    private String api(HttpExchange ex, String chemin, Map<String, String> p) throws Exception {
+        switch (chemin) {
+            // ----- authentification
+            case "/api/connexion": {
+                Utilisateur u = auth.connecter(texte(p, "email"), texte(p, "motDePasse"));
+                byte[] b = new byte[24];
+                random.nextBytes(b);
+                String t = Base64.getUrlEncoder().withoutPadding().encodeToString(b);
+                sessions.put(t, u.getId());
+                ex.getResponseHeaders().add("Set-Cookie", "session=" + t + "; Path=/; HttpOnly; SameSite=Strict");
+                return Json.utilisateur(u);
+            }
+            case "/api/inscription": {
+                Role role = "ENSEIGNANT".equals(p.get("role")) ? Role.ENSEIGNANT : Role.ETUDIANT;
+                auth.inscrire(texte(p, "nom"), texte(p, "prenom"), texte(p, "email"), texte(p, "motDePasse"), role);
+                return OK;
+            }
+            case "/api/deconnexion":
+                sessions.remove(jeton(ex));
+                return OK;
+            case "/api/moi":
+                return Json.utilisateur(connecte(ex));
+            case "/api/profil": {
+                Utilisateur u = connecte(ex);
+                auth.modifierProfil(u, texte(p, "nom"), texte(p, "prenom"), texte(p, "motDePasse"));
+                return Json.utilisateur(u);
+            }
+
+            // ----- étudiant / enseignant
+            case "/api/salles-libres": {
+                connecte(ex);
+                LocalDate d; LocalTime deb, fin;
+                try {
+                    d = LocalDate.parse(p.get("date"));
+                    deb = LocalTime.parse(p.get("debut"));
+                    fin = LocalTime.parse(p.get("fin"));
+                } catch (Exception e) { throw new Erreur(400, "Date ou heure invalide."); }
+                if (!deb.isBefore(fin)) throw new Erreur(400, "L'heure de début doit être avant l'heure de fin.");
+                String t = texte(p, "type");
+                TypeSalle type = t.isEmpty() ? null : TypeSalle.valueOf(t);
+                int nb = p.containsKey("participants") ? entier(p, "participants") : 1;
+                return Json.liste(resCtrl.rechercherSallesLibres(d, deb, fin, type, nb), Json::salle);
+            }
+            case "/api/reserver": {
+                Utilisateur u = connecte(ex);
+                LocalDate d; LocalTime deb, fin;
+                try {
+                    d = LocalDate.parse(p.get("date"));
+                    deb = LocalTime.parse(p.get("debut"));
+                    fin = LocalTime.parse(p.get("fin"));
+                } catch (Exception e) { throw new Erreur(400, "Date ou heure invalide."); }
+                Statut s = resCtrl.reserver(u, salleParId(entier(p, "salle")), d, deb, fin,
+                        entier(p, "participants"), texte(p, "motif"));
+                return "{\"statut\":" + Json.str(s.name()) + "}";
+            }
+            case "/api/mes-reservations":
+                return Json.liste(resCtrl.mesReservations(connecte(ex)), Json::reservation);
+            case "/api/annuler": {
+                Utilisateur u = connecte(ex);
+                Reservation r = reservationParId(entier(p, "id"));
+                if (r.getUtilisateur().getId() != u.getId() && u.getRole() != Role.ADMIN)
+                    throw new Erreur(403, "Cette réservation ne vous appartient pas.");
+                resCtrl.annuler(r);
+                return OK;
+            }
+            case "/api/confirmer-presence": {
+                Utilisateur u = connecte(ex);
+                resCtrl.confirmerPresence(u, reservationParId(entier(p, "id")));
+                return OK;
+            }
+            case "/api/notifications":
+                return Json.liste(resCtrl.notifications(connecte(ex)), Json::notification);
+
+            // ----- réclamations (état des salles)
+            case "/api/salles": {
+                connecte(ex);
+                return Json.liste(adminCtrl.listerSalles(), Json::salle);
+            }
+            case "/api/reservations-salle": {
+                connecte(ex);
+                LocalDate du, au;
+                try { du = LocalDate.parse(p.get("du")); au = LocalDate.parse(p.get("au")); } catch (Exception e) { throw new Erreur(400, "Dates invalides."); }
+                StringBuilder sb = new StringBuilder("[");
+                for (Reservation r : resCtrl.reservationsSalle(texte(p, "salle"), du, au)) {
+                    if (sb.length() > 1) sb.append(',');
+                    sb.append("{\"date\":").append(Json.str(r.getDate().toString())).append(",\"debut\":").append(Json.str(r.getHeureDebut().toString()))
+                      .append(",\"fin\":").append(Json.str(r.getHeureFin().toString())).append(",\"statut\":").append(Json.str(r.getStatut().name()))
+                      .append(",\"motif\":").append(Json.str(r.getMotif())).append('}');
+                }
+                return sb.append(']').toString();
+            }
+            case "/api/problemes": {   // problèmes non résolus, affichés dans la recherche de salles
+                connecte(ex);
+                return Json.liste(reclCtrl.nonResolues(), Json::reclamation);
+            }
+            case "/api/reclamer": {
+                Utilisateur u = connecte(ex);
+                TypeProbleme type;
+                try { type = TypeProbleme.valueOf(texte(p, "type")); } catch (Exception e) { throw new Erreur(400, "Type de problème invalide."); }
+                int q = texte(p, "quantite").isEmpty() ? 0 : entier(p, "quantite");
+                reclCtrl.signaler(u, salleParId(entier(p, "salle")), type, q, texte(p, "description"));
+                return OK;
+            }
+            case "/api/mes-reclamations":
+                return Json.liste(reclCtrl.mesReclamations(connecte(ex)), Json::reclamation);
+            case "/api/admin/reclamations":
+                admin(ex);
+                return Json.liste(reclCtrl.toutes(), Json::reclamation);
+            case "/api/admin/reclamation-statut": {
+                admin(ex);
+                int id = entier(p, "id");
+                Reclamation c = null;
+                for (Reclamation x : reclCtrl.toutes()) if (x.getId() == id) c = x;
+                if (c == null) throw new Erreur(404, "Réclamation introuvable.");
+                StatutReclamation st;
+                try { st = StatutReclamation.valueOf(texte(p, "statut")); } catch (Exception e) { throw new Erreur(400, "Statut invalide."); }
+                reclCtrl.changerStatut(c, st, texte(p, "reponse"));
+                return OK;
+            }
+
+            // ----- administrateur
+            case "/api/admin/demandes":
+                admin(ex);
+                return Json.liste(resCtrl.demandesEnAttente(), Json::reservation);
+            case "/api/admin/valider":
+                admin(ex);
+                resCtrl.valider(reservationParId(entier(p, "id")));
+                return OK;
+            case "/api/admin/refuser":
+                admin(ex);
+                resCtrl.refuser(reservationParId(entier(p, "id")), texte(p, "motif"));
+                return OK;
+            case "/api/admin/reservations":
+                admin(ex);
+                return Json.liste(resCtrl.toutesLesReservations(), Json::reservation);
+            case "/api/admin/statistiques":
+                admin(ex);
+                return Json.stats(resCtrl.statistiques());
+            case "/api/admin/salles":
+                admin(ex);
+                return Json.liste(adminCtrl.listerSalles(), Json::salle);
+            case "/api/admin/salle-enregistrer": {
+                admin(ex);
+                int id = p.containsKey("id") && !p.get("id").isEmpty() ? entier(p, "id") : 0;
+                TypeSalle type;
+                try { type = TypeSalle.valueOf(texte(p, "type")); } catch (Exception e) { throw new Erreur(400, "Type de salle invalide."); }
+                Salle s = new Salle(id, texte(p, "nom").trim(), type, entier(p, "capacite"),
+                        texte(p, "equipements").trim(), "true".equals(p.get("enMaintenance")));
+                if (id == 0) adminCtrl.ajouterSalle(s); else { salleParId(id); adminCtrl.modifierSalle(s); }
+                return OK;
+            }
+            case "/api/admin/salle-supprimer":
+                admin(ex);
+                adminCtrl.supprimerSalle(salleParId(entier(p, "id")));
+                return OK;
+            case "/api/admin/utilisateurs":
+                admin(ex);
+                return Json.liste(adminCtrl.listerUtilisateurs(), Json::utilisateur);
+            case "/api/admin/utilisateur-etat":
+                admin(ex);
+                adminCtrl.changerEtatCompte(utilisateurParId(entier(p, "id")), "true".equals(p.get("actif")));
+                return OK;
+            case "/api/admin/utilisateur-supprimer":
+                admin(ex);
+                adminCtrl.supprimerUtilisateur(utilisateurParId(entier(p, "id")));
+                return OK;
+            default:
+                throw new Erreur(404, "Page introuvable.");
+        }
+    }
+}
