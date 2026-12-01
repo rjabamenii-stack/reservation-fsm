@@ -116,54 +116,81 @@
     .grille-qr { grid-template-columns: repeat(3, 1fr); }
   }
   /* page d'accueil */
-  .accueil-hero { position: relative; min-height: 78vh; display: flex; align-items: center; color: #fff;
-    background: linear-gradient(100deg, rgba(21,67,120,.96) 0%, rgba(21,67,120,.82) 45%, rgba(21,67,120,.25) 100%), url("fsm.jpg") center/cover; }
-  .accueil-hero .contenu { max-width: 1050px; margin: 0 auto; padding: 60px 24px; width: 100%; }
-  .accueil-hero .badge { display: inline-block; background: rgba(255,255,255,.16); border: 1px solid rgba(255,255,255,.35); border-radius: 999px; padding: 6px 14px; font-size: 14px; }
-  .accueil-hero h2 { color: #fff; font-size: clamp(36px, 6vw, 64px); line-height: 1.05; margin: 18px 0 12px; max-width: 720px; }
-  .accueil-hero p.accroche { font-size: clamp(18px, 2.4vw, 24px); max-width: 620px; opacity: .95; margin: 0 0 28px; }
-  .accueil-hero .boutons { display: flex; gap: 12px; flex-wrap: wrap; }
-  .accueil-hero .boutons button { font-size: 18px; padding: 14px 26px; border-radius: 10px; }
-  .btn-orange { background: #ff7a1a !important; }
-  .btn-contour { background: transparent !important; border: 2px solid #fff !important; }
-  .chiffres { display: flex; gap: 34px; flex-wrap: wrap; margin-top: 40px; }
-  .chiffres b { display: block; font-size: 38px; color: #ffb27a; line-height: 1; }
-  .chiffres span { opacity: .9; font-size: 15px; }
-  .accueil-bloc { max-width: 1050px; margin: 0 auto; padding: 56px 24px 10px; }
-  .accueil-bloc h3 { font-size: 30px; color: var(--bleu-fonce); margin: 0 0 6px; }
-  .accueil-bloc > p { color: var(--gris); margin: 0 0 24px; font-size: 17px; }
-  .cartes-accueil { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 16px; }
-  .carte-accueil { background: #fff; border-radius: 16px; padding: 22px; box-shadow: 0 6px 20px rgba(16,42,67,.07); border-top: 4px solid var(--bleu); }
-  .carte-accueil.probleme { border-top-color: #ff7a1a; }
-  .carte-accueil .icone { font-size: 34px; }
-  .carte-accueil h4 { margin: 10px 0 6px; font-size: 19px; color: var(--bleu-fonce); }
-  .carte-accueil p { margin: 0; color: #3e4c59; line-height: 1.45; font-weight: 400; font-size: 15.5px; }
-  .accueil-fin { text-align: center; padding: 56px 24px; }
-  .accueil-fin button { font-size: 18px; padding: 14px 30px; }
-  .accueil-pied { text-align: center; color: var(--gris); font-size: 14px; padding: 18px 24px 30px; border-top: 1px solid #e1e7ef; max-width: 1050px; margin: 0 auto; }
-  .en-direct { margin-top: 26px; display: inline-flex; align-items: center; gap: 12px; background: rgba(255,255,255,.12);
-    border: 1px solid rgba(255,255,255,.3); border-radius: 14px; padding: 12px 16px; backdrop-filter: blur(4px); }
-  .en-direct .point { width: 12px; height: 12px; border-radius: 50%; background: #3ddc84; box-shadow: 0 0 0 0 rgba(61,220,132,.7); animation: pouls 1.6s infinite; }
-  @keyframes pouls { 70% { box-shadow: 0 0 0 12px rgba(61,220,132,0); } 100% { box-shadow: 0 0 0 0 rgba(61,220,132,0); } }
-  .etapes { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; counter-reset: etape; }
-  .etape { background: #fff; border-radius: 16px; padding: 22px; box-shadow: 0 6px 20px rgba(16,42,67,.07); position: relative; }
-  .etape::before { counter-increment: etape; content: counter(etape); position: absolute; top: -14px; left: 20px; width: 34px; height: 34px; border-radius: 50%;
-    background: #ff7a1a; color: #fff; font-weight: 800; display: flex; align-items: center; justify-content: center; }
-  .etape h4 { margin: 10px 0 6px; color: var(--bleu-fonce); font-size: 19px; }
-  .etape p { margin: 0; color: #3e4c59; }
-  .profils { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 16px; }
-  .profil { background: linear-gradient(160deg, #1e5aa0, #154378); color: #fff; border-radius: 16px; padding: 22px; }
-  .profil h4 { margin: 6px 0 10px; font-size: 20px; }
-  .profil ul { margin: 0; padding-left: 18px; line-height: 1.6; opacity: .95; }
-  .galerie { display: grid; grid-template-columns: 2fr 1fr; gap: 18px; align-items: start; }
-  .galerie figure { margin: 0; background: #fff; border-radius: 16px; padding: 10px; box-shadow: 0 6px 20px rgba(16,42,67,.08); }
-  .galerie img { width: 100%; border-radius: 10px; display: block; }
-  .galerie figcaption { padding: 10px 6px 4px; color: var(--bleu-fonce); font-weight: 600; }
+  #vue-accueil { --nuit: #0f2f57; --signal: #ff7a1a; --libre: #1f9d6a; --encre: #142033; color: var(--encre); }
+  #vue-accueil h2, #vue-accueil h3, .tableau, .jour-heure { font-family: "Archivo", "Segoe UI", sans-serif; }
+  .ac-hero { color: #fff; background: linear-gradient(90deg, rgba(15,47,87,.97) 0%, rgba(15,47,87,.88) 48%, rgba(15,47,87,.55) 100%), url("fsm.jpg") center/cover; }
+  .ac-hero .contenu { max-width: 1120px; margin: 0 auto; padding: 64px 24px 72px; display: grid; grid-template-columns: 1.05fr .95fr; gap: 48px; align-items: center; }
+  .ac-hero h2 { color: #fff; font-size: clamp(40px, 5.6vw, 68px); line-height: 1; letter-spacing: -.02em; font-weight: 800; margin: 0 0 20px; }
+  .ac-hero .accroche { font-size: 19px; line-height: 1.5; max-width: 34em; opacity: .92; margin: 0 0 30px; }
+  .ac-hero .boutons { display: flex; gap: 12px; flex-wrap: wrap; }
+  .ac-hero .boutons button { font-size: 17px; padding: 14px 26px; border-radius: 10px; }
+  .btn-orange { background: #ff7a1a !important; color: #fff !important; }
+  .btn-contour { background: transparent !important; border: 2px solid rgba(255,255,255,.85) !important; }
+  .ac-hero .petit-texte { margin-top: 26px; font-size: 14px; opacity: .75; }
+  /* tableau des salles libres : l'élément fort de la page */
+  .tableau { background: #0a2140; border-radius: 18px; padding: 20px 20px 14px; box-shadow: 0 30px 60px rgba(0,0,0,.35); border: 1px solid rgba(255,255,255,.08); }
+  .tableau-tete { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding-bottom: 12px; border-bottom: 1px solid rgba(255,255,255,.12); }
+  .tableau-tete b { font-size: 20px; }
+  .tableau-tete span { font-size: 14px; color: #ffb27a; font-variant-numeric: tabular-nums; }
+  .tableau ol { list-style: none; margin: 0; padding: 0; }
+  .tableau li { display: grid; grid-template-columns: 14px 1fr auto; gap: 12px; align-items: center; padding: 11px 2px; border-bottom: 1px solid rgba(255,255,255,.07);
+    font-size: 19px; font-weight: 700; font-variant-numeric: tabular-nums; opacity: 0; transform: translateX(14px); animation: ligne .45s ease forwards; }
+  .tableau li small { font-weight: 500; font-size: 14px; color: #a9c1dc; }
+  .tableau li .dot { width: 10px; height: 10px; border-radius: 50%; background: #3ddc84; }
+  @keyframes ligne { to { opacity: 1; transform: none; } }
+  .tableau-pied { display: flex; justify-content: space-between; padding-top: 12px; font-size: 14px; color: #a9c1dc; }
+  .tableau-pied b { color: #fff; font-size: 18px; }
+  @media (prefers-reduced-motion: reduce) { .tableau li { animation: none; opacity: 1; transform: none; } }
+  /* une journée à la FSM */
+  .ac-section { max-width: 1120px; margin: 0 auto; padding: 72px 24px 8px; }
+  .ac-section h3 { font-size: clamp(28px, 3.4vw, 40px); letter-spacing: -.01em; color: var(--nuit); margin: 0 0 10px; font-weight: 800; }
+  .ac-section > p { font-size: 17px; color: #52606d; margin: 0 0 34px; max-width: 40em; }
+  .journee { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0; border-top: 3px solid var(--nuit); }
+  .journee > div { padding: 22px 26px 6px 0; position: relative; }
+  .journee > div::before { content: ""; position: absolute; top: -9px; left: 0; width: 15px; height: 15px; border-radius: 50%; background: var(--signal); border: 3px solid #f5f7fa; }
+  .jour-heure { font-size: 34px; font-weight: 800; color: var(--signal); font-variant-numeric: tabular-nums; }
+  .journee h4 { font-size: 20px; margin: 6px 0 8px; color: var(--nuit); }
+  .journee p { margin: 0; color: #3e4c59; line-height: 1.55; max-width: 28em; }
+  /* ce que fait la plateforme */
+  .fonctions { display: grid; grid-template-columns: repeat(2, 1fr); column-gap: 56px; }
+  .fonction { display: grid; grid-template-columns: 52px 1fr; gap: 16px; padding: 22px 0; border-bottom: 1px solid #dde4ee; }
+  .fonction .ic { width: 52px; height: 52px; border-radius: 14px; background: #e8f0fa; display: flex; align-items: center; justify-content: center; font-size: 26px; }
+  .fonction h4 { margin: 2px 0 6px; font-size: 18px; color: var(--nuit); }
+  .fonction p { margin: 0; color: #3e4c59; line-height: 1.5; }
+  /* étapes */
+  .etapes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 22px; }
+  .etape { border-top: 3px solid #c9d6e6; padding-top: 16px; }
+  .etape .n { font-family: "Archivo", sans-serif; font-weight: 800; font-size: 15px; color: var(--signal); }
+  .etape h4 { margin: 4px 0 6px; color: var(--nuit); font-size: 19px; }
+  .etape p { margin: 0; color: #3e4c59; line-height: 1.5; }
+  /* captures */
+  .galerie { display: grid; grid-template-columns: 2fr 1fr; gap: 22px; align-items: start; }
+  .galerie figure { margin: 0; }
+  .galerie img { width: 100%; border-radius: 12px; display: block; box-shadow: 0 18px 40px rgba(15,47,87,.18); border: 1px solid #dde4ee; }
+  .galerie figcaption { padding: 12px 2px 0; color: #3e4c59; }
   .galerie .large { grid-column: 1 / -1; }
-  @media (max-width: 760px) { .galerie { grid-template-columns: 1fr; } }
-  .apparait { opacity: 0; transform: translateY(24px); transition: opacity .7s ease, transform .7s ease; }
-  .apparait.visible { opacity: 1; transform: none; }
+  /* profils */
+  .profils { display: grid; grid-template-columns: repeat(4, 1fr); gap: 22px; }
+  .profil { background: #fff; border-radius: 14px; padding: 22px; border: 1px solid #dde4ee; }
+  .profil .ic { font-size: 28px; }
+  .profil h4 { margin: 8px 0 10px; font-size: 19px; color: var(--nuit); }
+  .profil ul { margin: 0; padding-left: 18px; line-height: 1.65; color: #3e4c59; }
+  /* appel final */
+  .ac-fin { margin-top: 80px; background: var(--nuit); color: #fff; }
+  .ac-fin .contenu { max-width: 1120px; margin: 0 auto; padding: 54px 24px; display: flex; gap: 24px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+  .ac-fin h3 { color: #fff; font-size: clamp(26px, 3vw, 36px); margin: 0 0 6px; font-weight: 800; }
+  .ac-fin p { margin: 0; opacity: .8; }
+  .ac-fin button { font-size: 17px; padding: 14px 28px; border-radius: 10px; }
+  .ac-pied { background: #0a2140; color: #a9c1dc; font-size: 14px; }
+  .ac-pied div { max-width: 1120px; margin: 0 auto; padding: 18px 24px; }
+  @media (max-width: 900px) {
+    .ac-hero .contenu, .fonctions { grid-template-columns: 1fr; }
+    .journee, .etapes, .profils { grid-template-columns: 1fr 1fr; }
+    .galerie { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 560px) { .journee, .etapes, .profils { grid-template-columns: 1fr; } .journee > div { padding-right: 0; } }
 </style>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&display=swap" rel="stylesheet">
 </head>
 <body>
 <header>
@@ -177,94 +204,90 @@
 
 <!-- ====================== PAGE D'ACCUEIL ====================== -->
 <section id="vue-accueil" class="cache">
-  <div class="accueil-hero">
+  <div class="ac-hero">
     <div class="contenu">
-      <span class="badge">Faculté des Sciences de Monastir · Projet de génie logiciel</span>
-      <h2>Une salle prête, au bon moment.</h2>
-      <p class="accroche">Réservez une salle sans conflit, signalez une panne en un clic et ne perdez plus jamais une salle vide.</p>
-      <div class="boutons">
-        <button class="btn-orange" onclick="afficher('vue-connexion')">Se connecter</button>
-        <button class="btn-contour" onclick="afficher('vue-inscription')">Créer un compte</button>
+      <div>
+        <h2>Une salle prête, au bon moment.</h2>
+        <p class="accroche">La plateforme de réservation des salles de la Faculté des Sciences de Monastir : sans conflit avec les cours,
+          sans salle bloquée pour rien, avec le matériel en état.</p>
+        <div class="boutons">
+          <button class="btn-orange" onclick="afficher('vue-connexion')">Se connecter</button>
+          <button class="btn-contour" onclick="afficher('vue-inscription')">Créer un compte</button>
+        </div>
+        <p class="petit-texte">Emplois du temps de 198 classes et 125 salles de la FSM, semaines A et B.</p>
       </div>
-      <div class="chiffres">
-        <div><b>198</b><span>classes</span></div>
-        <div><b>125</b><span>salles réelles</span></div>
-        <div><b>3 400+</b><span>séances intégrées</span></div>
-        <div><b>15 min</b><span>pour confirmer sa présence</span></div>
+      <div class="tableau" aria-live="polite">
+        <div class="tableau-tete"><b>Salles libres maintenant</b><span id="tb-heure"></span></div>
+        <ol id="tb-liste"></ol>
+        <div class="tableau-pied"><span id="tb-resume"></span><span>d'après les emplois du temps</span></div>
       </div>
-      <div class="en-direct" id="en-direct"><span class="point"></span><span id="en-direct-txt">Chargement de l'état des salles…</span></div>
     </div>
   </div>
 
-  <div class="accueil-bloc apparait">
-    <h3>Ce qu'on vit chaque semaine</h3>
-    <p>Trois situations réelles à la FSM, à l'origine du projet.</p>
-    <div class="cartes-accueil">
-      <div class="carte-accueil probleme"><div class="icone">🪑</div><h4>Jour de DS, pas de chaises</h4>
-        <p>Les étudiants cherchent des chaises dans les couloirs… sur le temps de l'épreuve.</p></div>
-      <div class="carte-accueil probleme"><div class="icone">📽️</div><h4>Data show en panne</h4>
-        <p>Le cours s'arrête au milieu. La panne était connue, mais personne ne savait à qui la signaler.</p></div>
-      <div class="carte-accueil probleme"><div class="icone">🚪</div><h4>Salle réservée… mais vide</h4>
-        <p>Le professeur est absent, la salle reste bloquée alors que d'autres groupes cherchent une place.</p></div>
+  <div class="ac-section">
+    <h3>Une journée ordinaire à la FSM</h3>
+    <p>Trois scènes réelles, vécues chaque semaine, à l'origine du projet.</p>
+    <div class="journee">
+      <div><div class="jour-heure">08:30</div><h4>Jour de DS, pas assez de chaises</h4>
+        <p>Les étudiants passent dix minutes à chercher des chaises dans les couloirs, sur le temps de l'épreuve.</p></div>
+      <div><div class="jour-heure">10:15</div><h4>Le data show s'éteint</h4>
+        <p>Le cours s'arrête au milieu. La panne était connue depuis une semaine, mais personne ne savait à qui la signaler.</p></div>
+      <div><div class="jour-heure">13:45</div><h4>La salle réservée reste vide</h4>
+        <p>Le professeur est absent. La salle reste bloquée alors que d'autres groupes cherchent une place pour travailler.</p></div>
     </div>
   </div>
 
-  <div class="accueil-bloc apparait">
+  <div class="ac-section">
     <h3>Ce que fait la plateforme</h3>
     <p>Un seul site pour les étudiants, les enseignants, les techniciens et l'administration.</p>
-    <div class="cartes-accueil">
-      <div class="carte-accueil"><div class="icone">📅</div><h4>Vrais emplois du temps</h4>
-        <p>Les emplois du temps de la FSM sont intégrés : le planning de chaque salle, semaine A et B.</p></div>
-      <div class="carte-accueil"><div class="icone">⛔</div><h4>Zéro conflit</h4>
-        <p>Impossible de réserver une salle pendant un cours ou une autre réservation.</p></div>
-      <div class="carte-accueil"><div class="icone">📷</div><h4>QR code de présence</h4>
-        <p>L'enseignant scanne le QR code de la porte en arrivant : sa présence est confirmée.</p></div>
-      <div class="carte-accueil"><div class="icone">⏱️</div><h4>Salle libérée après 15 min</h4>
-        <p>Personne n'est venu ? La salle redevient libre et peut être réservée par d'autres.</p></div>
-      <div class="carte-accueil"><div class="icone">🛠️</div><h4>Réclamations + technicien</h4>
-        <p>Chaises, tables, data show : signalés, réparés et prouvés par une photo.</p></div>
-      <div class="carte-accueil"><div class="icone">✅</div><h4>Contrôle de l'administration</h4>
-        <p>Validation des demandes, gestion des salles, des comptes et des QR codes.</p></div>
+    <div class="fonctions">
+      <div class="fonction"><div class="ic">📅</div><div><h4>Les vrais emplois du temps</h4><p>Le planning de chaque salle avec les cours de la FSM, semaine A et semaine B.</p></div></div>
+      <div class="fonction"><div class="ic">⛔</div><div><h4>Aucune réservation en conflit</h4><p>Impossible de réserver une salle pendant un cours ou une autre réservation.</p></div></div>
+      <div class="fonction"><div class="ic">📷</div><div><h4>Présence par QR code</h4><p>L'enseignant scanne le QR code collé sur la porte en arrivant.</p></div></div>
+      <div class="fonction"><div class="ic">⏱️</div><div><h4>Salle libérée après 15 minutes</h4><p>Si personne ne confirme sa présence, la salle redevient libre pour les autres.</p></div></div>
+      <div class="fonction"><div class="ic">🛠️</div><div><h4>Réclamations suivies par un technicien</h4><p>Chaises, tables, data show : signalés, réparés, et une photo le prouve.</p></div></div>
+      <div class="fonction"><div class="ic">🏛️</div><div><h4>Le contrôle de l'administration</h4><p>Validation des demandes, gestion des salles, des comptes et des QR codes.</p></div></div>
     </div>
   </div>
 
-  <div class="accueil-bloc apparait">
+  <div class="ac-section">
     <h3>Comment ça marche</h3>
     <p>De la recherche à la salle, en quatre étapes.</p>
     <div class="etapes">
-      <div class="etape"><h4>Chercher</h4><p>Date, heure, nombre de places : le site affiche seulement les salles vraiment libres.</p></div>
-      <div class="etape"><h4>Réserver</h4><p>Un clic sur la salle ou sur un créneau vert du planning. L'administration valide.</p></div>
-      <div class="etape"><h4>Scanner</h4><p>En arrivant, on scanne le QR code de la porte : la présence est confirmée.</p></div>
-      <div class="etape"><h4>Signaler</h4><p>Une chaise ou un data show manque ? Une réclamation, et un technicien s'en occupe.</p></div>
+      <div class="etape"><div class="n">Étape 1</div><h4>Chercher</h4><p>Date, heure, nombre de places : seules les salles vraiment libres s'affichent.</p></div>
+      <div class="etape"><div class="n">Étape 2</div><h4>Réserver</h4><p>Un clic sur la salle ou sur un créneau libre du planning. L'administration valide.</p></div>
+      <div class="etape"><div class="n">Étape 3</div><h4>Scanner</h4><p>En arrivant, on scanne le QR code de la porte : la présence est confirmée.</p></div>
+      <div class="etape"><div class="n">Étape 4</div><h4>Signaler</h4><p>Il manque une chaise ? Une réclamation, et un technicien s'en occupe.</p></div>
     </div>
   </div>
 
-  <div class="accueil-bloc apparait">
+  <div class="ac-section">
     <h3>Le site en images</h3>
-    <p>Des captures réelles de la plateforme.</p>
+    <p>Captures réelles de la plateforme.</p>
     <div class="galerie">
-      <figure class="large"><img src="img/planning.jpg" alt="Planning d'une salle" loading="lazy"><figcaption>📅 Le planning d'une salle avec les vrais cours de la FSM et un cours libéré (enseignant absent)</figcaption></figure>
-      <figure><img src="img/technicien.jpg" alt="Espace technicien" loading="lazy"><figcaption>🛠️ L'espace technicien : les réclamations à traiter</figcaption></figure>
-      <figure><img src="img/qr.jpg" alt="Présence confirmée par QR code" loading="lazy"><figcaption>📷 Présence confirmée par QR code</figcaption></figure>
+      <figure class="large"><img src="img/planning.jpg" alt="Planning de la salle BIB B1">
+        <figcaption>Le planning de la salle BIB B1 : les cours de la FSM en bleu, un cours libéré car l'enseignant est absent, les créneaux libres en vert.</figcaption></figure>
+      <figure><img src="img/technicien.jpg" alt="Espace technicien"><figcaption>L'espace technicien et les réclamations à traiter.</figcaption></figure>
+      <figure><img src="img/qr.jpg" alt="Présence confirmée par QR code"><figcaption>La présence confirmée après le scan du QR code.</figcaption></figure>
     </div>
   </div>
 
-  <div class="accueil-bloc apparait">
+  <div class="ac-section">
     <h3>Pour chaque profil</h3>
     <p>Chacun a son espace et ses outils.</p>
     <div class="profils">
-      <div class="profil"><div style="font-size:30px">🎓</div><h4>Étudiant</h4><ul><li>Trouver une salle pour réviser</li><li>Voir le planning des salles</li><li>Signaler un problème</li></ul></div>
-      <div class="profil"><div style="font-size:30px">👨‍🏫</div><h4>Enseignant</h4><ul><li>Réserver un rattrapage</li><li>Ses cours du jour</li><li>Scanner le QR code de présence</li></ul></div>
-      <div class="profil"><div style="font-size:30px">🛠️</div><h4>Technicien</h4><ul><li>Recevoir les réclamations</li><li>Réparer et ajouter une photo</li><li>Prévenir l'étudiant</li></ul></div>
-      <div class="profil"><div style="font-size:30px">🏛️</div><h4>Administration</h4><ul><li>Valider les demandes</li><li>Gérer salles et comptes</li><li>Imprimer les QR codes</li></ul></div>
+      <div class="profil"><div class="ic">🎓</div><h4>Étudiant</h4><ul><li>Trouver une salle pour réviser</li><li>Consulter le planning des salles</li><li>Signaler un problème</li></ul></div>
+      <div class="profil"><div class="ic">👨‍🏫</div><h4>Enseignant</h4><ul><li>Réserver un rattrapage</li><li>Voir ses cours du jour</li><li>Scanner le QR code de présence</li></ul></div>
+      <div class="profil"><div class="ic">🛠️</div><h4>Technicien</h4><ul><li>Recevoir les réclamations</li><li>Réparer et ajouter une photo</li><li>Prévenir l'étudiant</li></ul></div>
+      <div class="profil"><div class="ic">🏛️</div><h4>Administration</h4><ul><li>Valider les demandes</li><li>Gérer les salles et les comptes</li><li>Imprimer les QR codes</li></ul></div>
     </div>
   </div>
 
-  <div class="accueil-fin">
-    <h3 style="font-size:28px;color:var(--bleu-fonce);margin:0 0 16px">Prêt à trouver votre salle ?</h3>
+  <div class="ac-fin"><div class="contenu">
+    <div><h3>Trouvez votre salle en quelques secondes.</h3><p>Connectez-vous avec votre compte de la FSM.</p></div>
     <button class="btn-orange" onclick="afficher('vue-connexion')">Se connecter</button>
-  </div>
-  <div class="accueil-pied">Projet de génie logiciel · LGLSI2 · Ameni Rjab, Youssef Jebabli, Sirine Azzouzi · FSM 2026–2027</div>
+  </div></div>
+  <div class="ac-pied"><div>Projet de génie logiciel, LGLSI2, Faculté des Sciences de Monastir, 2026–2027. Réalisé par Ameni Rjab, Youssef Jebabli et Sirine Azzouzi.</div></div>
 </section>
 
 <main>
@@ -1073,32 +1096,31 @@ function reserverCreneau(salle, date, debut, fin) {
     if (tr) { tr.style.outline = "3px solid var(--orange)"; tr.scrollIntoView({ block: "center" }); } });
 }
 
-// ---------- page d'accueil : état des salles en direct (d'après les emplois du temps) et animations
+// ---------- page d'accueil : tableau des salles libres maintenant (d'après les emplois du temps)
 async function etatDirect() {
   try {
     await chargerEmplois();
     const now = new Date(), j = (now.getDay() + 6) % 7, wk = semaineAB(now), hm = now.toTimeString().slice(0, 5);
-    const s = SEANCES_FSM.findIndex(([d, f]) => d <= hm && hm < f);
-    const total = EMPLOIS.salles.length;
-    if (j > 5 || s < 0) { $("en-direct-txt").innerHTML = `En dehors des séances : <b>les ${total} salles</b> sont libres pour réviser.`; return; }
-    const occupees = new Set(EMPLOIS.seances.filter(x => x[0] === wk && x[1] === j && x[4] && x[2].split(",").map(Number).includes(s + 1))
-      .map(x => normSalle(x[4])).filter(n => EMPLOIS.parSalle[n]));
-    $("en-direct-txt").innerHTML = `En ce moment (séance ${s + 1}) : <b>${total - occupees.size} salles libres</b> sur ${total} · ${occupees.size} cours en cours`;
-  } catch (e) { $("en-direct").classList.add("cache"); }
+    let s = SEANCES_FSM.findIndex(([d, f]) => d <= hm && hm < f);
+    let titre;
+    if (j > 5 || s < 0) {                                     // entre deux séances ou le soir : prochaine séance du jour
+      s = SEANCES_FSM.findIndex(([d]) => d > hm);
+      if (j > 5 || s < 0) { $("tb-heure").textContent = "Fin des cours"; $("tb-liste").innerHTML = `<li style="opacity:1;transform:none"><span class="dot"></span><span>Toutes les salles sont libres</span><small></small></li>`;
+        $("tb-resume").innerHTML = `<b>${EMPLOIS.salles.length}</b> salles`; return; }
+      titre = `Prochaine séance à ${SEANCES_FSM[s][0]}`;
+    } else titre = `Séance de ${SEANCES_FSM[s][0]} à ${SEANCES_FSM[s][1]}`;
+    const occupe = (salle, k) => (EMPLOIS.parSalle[salle] || []).some(c => c.wk === wk && c.j === j && c.n.includes(k + 1));
+    const libres = EMPLOIS.salles.filter(n => !occupe(n, s)).map(n => {
+      let k = s; while (k + 1 < 6 && !occupe(n, k + 1)) k++;
+      return { n, jusqua: k === 5 ? SEANCES_FSM[5][1] : SEANCES_FSM[k + 1][0], duree: k - s };
+    }).sort((a, b) => b.duree - a.duree || a.n.localeCompare(b.n, "fr", { numeric: true }));
+    $("tb-heure").textContent = titre;
+    $("tb-liste").innerHTML = libres.slice(0, 7).map((x, i) => `<li style="animation-delay:${i * 90}ms"><span class="dot"></span><span>${esc(x.n)}</span>
+      <small>libre jusqu'à ${x.jusqua}</small></li>`).join("");
+    $("tb-resume").innerHTML = `<b>${libres.length}</b> salles libres sur ${EMPLOIS.salles.length}`;
+  } catch (e) { $("tb-liste").innerHTML = ""; $("tb-resume").textContent = "État indisponible."; }
 }
-function animerAccueil() {
-  const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add("visible"); io.unobserve(e.target); } }), { threshold: .12 });
-  document.querySelectorAll(".apparait").forEach(el => io.observe(el));
-  document.querySelectorAll(".chiffres b").forEach(b => {                     // compteur animé
-    const m = b.textContent.match(/^([\d\s\u202f]*\d)(.*)$/); if (!m) return;
-    const fin = parseInt(m[1].replace(/\D/g, "")), suffixe = m[2];
-    const t0 = performance.now();
-    const pas = t => { const k = Math.min(1, (t - t0) / 1200), v = Math.round(fin * (1 - Math.pow(1 - k, 3)));
-      b.textContent = v.toLocaleString("fr-FR") + suffixe; if (k < 1) requestAnimationFrame(pas); };
-    requestAnimationFrame(pas);
-  });
-}
-etatDirect(); animerAccueil();
+etatDirect();
 
 // ---------- démarrage : session déjà ouverte ?
 if (!/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) $("comptes-demo").remove();   // site en ligne : pas de comptes de test
