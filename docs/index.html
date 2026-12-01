@@ -39,7 +39,7 @@
   .table-scroll { overflow-x: auto; border: 1px solid var(--bord); border-radius: 10px; }
   .statut { font-weight: 700; font-size: 12px; padding: 3px 8px; border-radius: 20px; white-space: nowrap; }
   .EN_ATTENTE { color: var(--orange); background: #fdf3e2; } .ACCEPTEE { color: var(--vert); background: #e5f4e9; }
-  .REFUSEE { color: var(--rouge); background: #fbe9e7; } .ANNULEE { color: var(--gris); background: #eef0f3; }
+  .REFUSEE { color: var(--rouge); background: #fbe9e7; } .ANNULEE { color: var(--gris); background: #eef0f3; } .LIBEREE { color: var(--gris); background: #eef0f3; }
   .OUVERTE { color: var(--orange); background: #fdf3e2; } .EN_COURS { color: var(--bleu); background: var(--bleu-clair); } .RESOLUE { color: var(--vert); background: #e5f4e9; }
   .probleme { display: block; color: #a8400a; font-size: 13px; font-weight: 600; margin-top: 3px; }
   textarea { width: 100%; padding: 9px 10px; border: 1px solid #c8d1de; border-radius: 8px; font: inherit; min-height: 90px; resize: vertical; }
@@ -150,6 +150,7 @@
 
     <div id="u-mes" class="onglet cache">
       <div class="carte"><h2>Mes réservations</h2>
+        <p style="margin:-6px 0 14px;color:var(--gris)">Le jour J, confirmez votre présence sur place avec le bouton « Je suis là » dans les 15 minutes après le début. Sinon, la réservation est libérée pour les autres.</p>
         <div class="table-scroll"><table><thead><tr><th>Salle</th><th>Date</th><th>Horaire</th><th>Participants</th><th>Motif</th><th>Statut</th><th></th></tr></thead>
         <tbody id="t-mes"></tbody></table></div></div>
     </div>
@@ -250,7 +251,7 @@
 
 <script>
 const TYPES = { SALLE_COURS: "Salle de cours", LABO: "Laboratoire", AMPHI: "Amphithéâtre" };
-const STATUTS = { EN_ATTENTE: "En attente", ACCEPTEE: "Acceptée", REFUSEE: "Refusée", ANNULEE: "Annulée" };
+const STATUTS = { EN_ATTENTE: "En attente", ACCEPTEE: "Acceptée", REFUSEE: "Refusée", ANNULEE: "Annulée", LIBEREE: "Libérée (absence)" };
 let moi = null, sallesAdmin = [];
 
 const $ = id => document.getElementById(id);
@@ -281,7 +282,7 @@ const DEMO = (() => {
   const pub = u => ({ id: u.id, nom: u.nom, prenom: u.prenom, email: u.email, role: u.role, actif: u.actif });
   const vue = r => { const u = user(r.uid), s = salle(r.sid);
     return { id: r.id, utilisateur: u ? u.prenom + " " + u.nom : "?", role: u ? u.role : "", salle: s ? s.nom : "?", date: r.date, debut: r.debut, fin: r.fin,
-             participants: r.nb, motif: r.motif, statut: r.statut, motifRefus: r.motifRefus || null }; };
+             participants: r.nb, motif: r.motif, statut: r.statut, motifRefus: r.motifRefus || null, presence: !!r.presence }; };
   const chev = (a, b) => a.sid === b.sid && a.date === b.date && a.debut < b.fin && b.debut < a.fin;
   const conflits = (r, statut) => db.res.filter(e => e.id !== r.id && e.statut === statut && chev(r, e));
   const notifier = (uid, message) => db.notifs.push({ id: ++db.seq, uid, message, date: new Date().toLocaleString("fr-FR").slice(0, 16), lue: false });
@@ -295,6 +296,9 @@ const DEMO = (() => {
   const vueR = c => { const u = user(c.uid), s = salle(c.sid);
     return { id: c.id, utilisateur: u ? u.prenom + " " + u.nom : "?", salleId: c.sid, salle: s ? s.nom : "?", type: c.type, typeLibelle: TYPES_PB[c.type],
              quantite: c.quantite, description: c.description, date: c.date, statut: c.statut, reponse: c.reponse }; };
+  const liberer = () => { const now = Date.now();
+    db.res.forEach(r => { if (r.statut === "ACCEPTEE" && !r.presence && now > new Date(r.date + "T" + r.debut).getTime() + 15 * 60000) {
+      r.statut = "LIBEREE"; notifier(r.uid, `Votre réservation ${decrire(r)} a été libérée : présence non confirmée dans les 15 minutes.`); } }); };
   const routes = {
     async connexion(p) { const u = db.users.find(x => x.email.toLowerCase() === (p.email || "").trim().toLowerCase());
       if (!u || u.mdp !== await sha(p.motDePasse || "")) err("Email ou mot de passe incorrect.");
@@ -333,6 +337,14 @@ const DEMO = (() => {
       if (!["EN_ATTENTE", "ACCEPTEE"].includes(r.statut)) err("Cette réservation ne peut plus être annulée.");
       if (new Date(r.date + "T" + r.debut) - Date.now() < 2 * 3600e3) err("Annulation impossible : moins de 2 heures avant le début.");
       r.statut = "ANNULEE"; return { ok: true }; },
+    "confirmer-presence"(p) { const u = moi(), r = db.res.find(x => x.id === +p.id);
+      if (!r || r.uid !== u.id) err("Cette réservation ne vous appartient pas.");
+      if (r.statut !== "ACCEPTEE") err("Seule une réservation acceptée peut être confirmée.");
+      if (r.presence) err("Votre présence est déjà confirmée.");
+      const debut = new Date(r.date + "T" + r.debut).getTime();
+      if (Date.now() < debut) err(`Vous pourrez confirmer votre présence à partir de ${r.debut}.`);
+      if (Date.now() > debut + 15 * 60000) err("Trop tard : la confirmation était possible pendant 15 minutes après le début.");
+      r.presence = true; return { ok: true }; },
     notifications() { const u = moi(); const l = db.notifs.filter(n => n.uid === u.id).reverse().map(n => ({ ...n }));
       db.notifs.forEach(n => { if (n.uid === u.id) n.lue = true; }); return l; },
     salles() { moi(); return [...db.salles].sort((a, b) => a.nom.localeCompare(b.nom)); },
@@ -381,6 +393,7 @@ const DEMO = (() => {
     const [route, q] = chemin.split("?");
     const p = Object.fromEntries(new URLSearchParams(q || (donnees ? new URLSearchParams(donnees) : "")));
     if (!routes[route]) err("Page introuvable.");
+    liberer();
     const r = await routes[route](p); save(); return JSON.parse(JSON.stringify(r));
   };
 })();
@@ -479,8 +492,22 @@ async function chargerMes() {
   $("t-mes").innerHTML = l.length ? l.map(r => `<tr><td><b>${esc(r.salle)}</b></td><td>${dateFr(r.date)}</td><td>${r.debut} – ${r.fin}</td>
       <td>${r.participants}</td><td>${esc(r.motif)}${r.motifRefus ? `<br><small style="color:var(--rouge)">Refus : ${esc(r.motifRefus)}</small>` : ""}</td>
       <td>${statut(r.statut)}</td>
-      <td>${["EN_ATTENTE", "ACCEPTEE"].includes(r.statut) ? `<button class="rouge petit" onclick="annuler(${r.id})">Annuler</button>` : ""}</td></tr>`).join("")
+      <td>${actionsRes(r)}</td></tr>`).join("")
     : `<tr><td colspan="7" class="vide">Aucune réservation pour le moment.</td></tr>`;
+}
+function actionsRes(r) {
+  const debut = new Date(r.date + "T" + r.debut), limite = new Date(debut.getTime() + 15 * 60000), now = new Date();
+  let h = "";
+  if (r.statut === "ACCEPTEE") {
+    if (r.presence) h += `<span class="statut ACCEPTEE">Présence confirmée</span>`;
+    else if (now >= debut && now <= limite) h += `<button class="vert petit" onclick="confirmerPresence(${r.id})">Je suis là</button>`;
+    else if (now < debut) h += `<small>À confirmer sur place entre ${r.debut} et ${limite.toTimeString().slice(0, 5)}</small><br>`;
+  }
+  if (["EN_ATTENTE", "ACCEPTEE"].includes(r.statut) && now < debut) h += `<button class="rouge petit" onclick="annuler(${r.id})">Annuler</button>`;
+  return h;
+}
+async function confirmerPresence(id) {
+  try { await api("confirmer-presence", { id }); message("Présence confirmée : la salle reste à vous."); chargerMes(); } catch (er) { erreur(er); }
 }
 async function annuler(id) {
   if (!await demander("Annuler cette réservation ?")) return;
