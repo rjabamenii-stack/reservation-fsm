@@ -86,6 +86,22 @@
     header h1 { font-size: 16px; }
     td, th { padding: 7px; font-size: 13px; }
   }
+  /* QR codes de présence */
+  .grille-qr { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 14px; }
+  .carte-qr { border: 2px solid var(--bleu); border-radius: 12px; padding: 14px; text-align: center; background: #fff; break-inside: avoid; }
+  .carte-qr b { display: block; font-size: 22px; color: var(--bleu-fonce); }
+  .carte-qr svg { width: 160px; height: 160px; margin: 8px auto; display: block; }
+  .carte-qr small { color: var(--gris); }
+  .qr-ok { position: fixed; inset: 0; background: rgba(16, 42, 67, .55); display: flex; align-items: center; justify-content: center; z-index: 50; padding: 20px; }
+  .qr-ok > div { background: #fff; border-radius: 18px; padding: 34px 28px; max-width: 420px; text-align: center; box-shadow: 0 20px 50px rgba(0,0,0,.25); }
+  .qr-ok .rond { width: 84px; height: 84px; border-radius: 50%; margin: 0 auto 14px; display: flex; align-items: center; justify-content: center; font-size: 46px; color: #fff; }
+  @media print {
+    body * { visibility: hidden; }
+    #a-qr, #a-qr * { visibility: visible; }
+    #a-qr { position: absolute; left: 0; top: 0; width: 100%; }
+    #a-qr .pas-imprimer { display: none; }
+    .grille-qr { grid-template-columns: repeat(3, 1fr); }
+  }
 </style>
 </head>
 <body>
@@ -231,6 +247,7 @@
       <button data-onglet="a-reservations">Toutes les réservations</button>
       <button data-onglet="a-planning">Planning des salles</button>
       <button data-onglet="a-reclam" id="b-reclam">Réclamations</button>
+      <button data-onglet="a-qr">QR codes des salles</button>
     </div>
 
     <div id="a-demandes" class="onglet">
@@ -272,6 +289,19 @@
         <div class="legende"><span style="--c:#dbe7f8">Cours (emploi du temps FSM)</span><span style="--c:#fdeee0">Réservation sur la plateforme</span><span style="--c:#eef7f0">Libre</span></div>
       </div>
     </div>
+    <div id="a-qr" class="onglet cache">
+      <div class="carte">
+        <div class="pas-imprimer">
+          <h2>QR codes de présence</h2>
+          <p style="margin:-6px 0 14px;color:var(--gris)">Imprimez ces QR codes et collez chacun sur la porte de sa salle.
+            En arrivant, l'enseignant (ou l'étudiant qui a réservé) le scanne avec son téléphone : sa présence est confirmée automatiquement.</p>
+          <div class="barre-planning"><div style="flex:1;min-width:220px"><label>Filtrer les salles</label><input id="qr-filtre" placeholder="Ex : BIB, INF, A-" oninput="afficherQr()"></div>
+            <div><button onclick="window.print()">Imprimer</button></div></div>
+        </div>
+        <div class="grille-qr" id="grille-qr"></div>
+      </div>
+    </div>
+
     <div id="a-reclam" class="onglet cache">
       <div class="carte"><h2>Réclamations sur l’état des salles</h2>
         <div class="table-scroll"><table><thead><tr><th>Salle</th><th>Problème</th><th>Détail</th><th>Signalé par</th><th>Date</th><th>Statut</th><th></th></tr></thead>
@@ -337,7 +367,7 @@ document.querySelectorAll(".onglets").forEach(barre => barre.addEventListener("c
 function charger(onglet) {
   const f = { "u-mes": chargerMes, "u-notifs": chargerNotifs, "u-profil": chargerProfil, "u-cours": chargerCours, "a-demandes": chargerDemandes,
               "a-salles": chargerSalles, "a-utilisateurs": chargerUtilisateurs, "a-reservations": chargerToutes,
-              "u-reclam": chargerReclamUtilisateur, "a-reclam": chargerReclamAdmin,
+              "u-reclam": chargerReclamUtilisateur, "a-reclam": chargerReclamAdmin, "a-qr": chargerQr,
               "u-planning": () => chargerPlanning("u-planning"), "a-planning": () => chargerPlanning("a-planning") }[onglet];
   if (f) f().catch(erreur);
 }
@@ -368,6 +398,7 @@ function demarrer() {
   document.querySelectorAll(".seul-prof").forEach(b => b.classList.toggle("cache", moi.role !== "ENSEIGNANT"));
   if (moi.role === "ADMIN") { afficher("vue-admin"); chargerDemandes().catch(erreur); chargerReclamAdmin().catch(() => {}); }
   else afficher("vue-utilisateur");
+  traiterQr();
 }
 
 // ---------- étudiant / enseignant
@@ -541,6 +572,45 @@ async function lierEmploi() {
 }
 async function confirmerCours(salle, debut) {
   try { await api("confirmer-cours", { salle, debut }); message("Présence confirmée : la salle reste réservée à votre cours."); chargerCours(); } catch (e) { erreur(e); }
+}
+
+// ---------- QR code de présence (règle 12)
+let QR_SALLES = [];
+function chargerLibQr() {
+  return window.qrcode ? Promise.resolve() : new Promise((ok, ko) => {
+    const s = document.createElement("script");
+    s.src = "https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js";
+    s.onload = ok; s.onerror = () => ko(new Error("Impossible de charger le générateur de QR codes (connexion Internet ?)."));
+    document.head.appendChild(s);
+  });
+}
+async function chargerQr() {
+  await chargerLibQr();
+  QR_SALLES = (await api("admin/qr-salles")).sort((a, b) => a.salle.localeCompare(b.salle, "fr", { numeric: true }));
+  afficherQr();
+}
+function lienQr(s) { return location.origin + "/?" + new URLSearchParams({ presence: s.salle, k: s.k }); }
+function afficherQr() {
+  const f = ($("qr-filtre").value || "").trim().toUpperCase();
+  $("grille-qr").innerHTML = QR_SALLES.filter(s => !f || s.salle.includes(f)).map(s => {
+    const q = qrcode(0, "M"); q.addData(lienQr(s)); q.make();
+    return `<div class="carte-qr"><b>${esc(s.salle)}</b>${q.createSvgTag({ cellSize: 4, margin: 2 })}<small>Scannez en arrivant pour confirmer votre présence</small></div>`;
+  }).join("") || `<p class="vide">Aucune salle.</p>`;
+}
+async function traiterQr() {
+  const q = new URLSearchParams(location.search);
+  if (!q.get("presence")) return;
+  history.replaceState(null, "", location.pathname);           // le lien ne sert qu'une fois
+  let ok = true, texte;
+  try { texte = (await api("presence-qr", { salle: q.get("presence"), k: q.get("k") || "" })).message; }
+  catch (e) { ok = false; texte = e.message; }
+  const d = document.createElement("div");
+  d.className = "qr-ok";
+  d.innerHTML = `<div><div class="rond" style="background:${ok ? "var(--vert)" : "#d64545"}">${ok ? "✓" : "!"}</div>
+    <h2 style="margin:0 0 10px">${ok ? "Présence confirmée" : "Présence non confirmée"}</h2><p>${esc(texte)}</p>
+    <button style="margin-top:12px" onclick="this.closest('.qr-ok').remove()">OK</button></div>`;
+  document.body.appendChild(d);
+  if (moi.role === "ENSEIGNANT") chargerCours().catch(() => {});
 }
 
 // ---------- réclamations

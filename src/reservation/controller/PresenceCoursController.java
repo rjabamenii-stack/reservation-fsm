@@ -106,6 +106,50 @@ public class PresenceCoursController {
         throw new ReservationException("Cours introuvable dans votre emploi du temps d'aujourd'hui.");
     }
 
+    // ------------------------------------------------------------ QR code de présence (règle 12)
+    private static final java.security.SecureRandom ALEA = new java.security.SecureRandom();
+
+    /** Jeton secret du QR code collé sur la porte de la salle (créé une seule fois). */
+    public String jetonSalle(String salle) {
+        String n = EmploiDuTemps.normaliser(salle);
+        synchronized (st) {
+            String j = st.jetonsSalles.get(n);
+            if (j == null) {
+                byte[] b = new byte[9];
+                ALEA.nextBytes(b);
+                j = java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(b);
+                st.jetonsSalles.put(n, j);
+                st.sauvegarder();
+            }
+            return j;
+        }
+    }
+
+    public boolean jetonValide(String salle, String jeton) {
+        String j = st.jetonsSalles.get(EmploiDuTemps.normaliser(salle));
+        return j != null && jeton != null && java.security.MessageDigest.isEqual(j.getBytes(), jeton.getBytes());
+    }
+
+    /** Scan du QR code par un enseignant : confirme son cours en cours dans cette salle. Retourne null s'il n'en a pas. */
+    public String confirmerParQr(Utilisateur u, String salle) throws ReservationException {
+        LocalDate aujourdhui = LocalDate.now();
+        LocalDateTime maintenant = LocalDateTime.now();
+        String n = EmploiDuTemps.normaliser(salle);
+        for (Cours c : mesCours(u, aujourdhui)) {
+            if (!c.salle.equals(n)) continue;
+            Etat e = etat(c, aujourdhui, maintenant);
+            String quoi = "« " + c.matiere + " » de " + c.debut + " à " + c.fin + " en " + c.salle;
+            if (e == Etat.CONFIRME) return "Présence déjà confirmée pour " + quoi + ".";
+            if (e == Etat.A_CONFIRMER) {
+                synchronized (st) { st.presencesCours.add(cle(aujourdhui, c)); st.sauvegarder(); }
+                return "Présence confirmée pour " + quoi + ".";
+            }
+            if (e == Etat.LIBERE)
+                throw new ReservationException("Trop tard : plus de " + DELAI_MIN + " minutes après le début de " + quoi + ", la salle a été libérée.");
+        }
+        return null;
+    }
+
     /** Prévient l'enseignant et l'administration quand un cours est libéré (une seule fois). */
     public void notifierLiberes() {
         LocalDate aujourdhui = LocalDate.now();

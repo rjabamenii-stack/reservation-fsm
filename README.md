@@ -94,3 +94,9 @@ ne peut pas être signalé deux fois pour la même salle tant qu'il n'est pas r�
 - Sans confirmation 15 minutes après le début, le cours est considéré comme non assuré : la salle devient libre jusqu'à la fin de la séance,
   elle apparaît « Cours libéré » dans le planning et peut être réservée. L'enseignant et l'administration reçoivent une notification.
 - Seuls les cours des enseignants inscrits sur la plateforme sont concernés.
+
+## QR code de présence (règle 12)
+- Onglet admin « QR codes des salles » : un QR code par salle, à imprimer et coller sur la porte (bouton « Imprimer »).
+- Chaque QR code contient un lien secret propre à la salle. En le scannant, l'enseignant (ou l'étudiant qui a réservé) ouvre le site,
+  se connecte si besoin, et sa présence est confirmée automatiquement pour son cours ou sa réservation en cours dans cette salle.
+- Un QR code d'une autre salle ou un lien inventé est refusé : il faut être devant la bonne salle.

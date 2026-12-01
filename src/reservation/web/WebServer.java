@@ -287,6 +287,38 @@ public class WebServer {
                 presence.confirmer(connecte(ex), texte(p, "salle"), deb);
                 return OK;
             }
+            case "/api/presence-qr": {
+                Utilisateur u = connecte(ex);
+                String salle = texte(p, "salle");
+                if (!presence.jetonValide(salle, texte(p, "k")))
+                    throw new Erreur(400, "QR code invalide. Scannez le QR code collé sur la porte de la salle.");
+                String msg = presence.confirmerParQr(u, salle);           // 1) cours de l'emploi du temps (enseignant)
+                if (msg == null) {                                       // 2) réservation faite sur la plateforme
+                    ReservationException derniere = null;
+                    for (Reservation r : resCtrl.mesReservations(u)) {
+                        if (!EmploiDuTemps.normaliser(r.getSalle().getNom()).equals(EmploiDuTemps.normaliser(salle))
+                                || !r.getDate().equals(LocalDate.now()) || r.getStatut() != Statut.ACCEPTEE) continue;
+                        if (r.isPresenceConfirmee()) { msg = "Présence déjà confirmée pour votre réservation de " + r.getHeureDebut() + " à " + r.getHeureFin() + "."; break; }
+                        try {
+                            resCtrl.confirmerPresence(u, r);
+                            msg = "Présence confirmée pour votre réservation de " + r.getHeureDebut() + " à " + r.getHeureFin() + " en " + r.getSalle().getNom() + ".";
+                            break;
+                        } catch (ReservationException e) { derniere = e; }
+                    }
+                    if (msg == null && derniere != null) throw derniere;
+                }
+                if (msg == null) throw new ReservationException("Vous n'avez ni cours ni réservation à confirmer maintenant en " + EmploiDuTemps.normaliser(salle) + ".");
+                return "{\"message\":" + Json.str(msg) + "}";
+            }
+            case "/api/admin/qr-salles": {
+                admin(ex);
+                StringBuilder sb = new StringBuilder("[");
+                for (Salle s : adminCtrl.listerSalles()) {
+                    if (sb.length() > 1) sb.append(',');
+                    sb.append("{\"salle\":").append(Json.str(s.getNom())).append(",\"k\":").append(Json.str(presence.jetonSalle(s.getNom()))).append('}');
+                }
+                return sb.append(']').toString();
+            }
             case "/api/cours-liberes": {
                 connecte(ex);
                 LocalDate du, au;
