@@ -25,9 +25,11 @@ public class ReservationController {
                 + r.getHeureDebut() + " à " + r.getHeureFin();
     }
 
+    private final PresenceCoursController presence = new PresenceCoursController();
+
     /** Règle 10 : pas de réservation pendant un cours prévu dans l'emploi du temps de la FSM. */
     private void verifierEmploi(Reservation r) throws ReservationException {
-        List<EmploiDuTemps.Cours> c = EmploiDuTemps.get().coursPendant(r.getSalle().getNom(), r.getDate(), r.getHeureDebut(), r.getHeureFin());
+        List<EmploiDuTemps.Cours> c = presence.coursActifs(r.getSalle().getNom(), r.getDate(), r.getHeureDebut(), r.getHeureFin());
         if (!c.isEmpty())
             throw new ReservationException("Conflit avec l'emploi du temps : " + c.get(0).matiere + " (" + c.get(0).enseignant + ") de "
                     + c.get(0).debut + " à " + c.get(0).fin + " dans " + r.getSalle().getNom() + ".");
@@ -73,7 +75,7 @@ public class ReservationController {
             if (type != null && s.getType() != type) continue;
             Reservation test = new Reservation(0, null, s, date, debut, fin, 0, null, null, null);
             if (ReglesReservation.conflits(test, actives, Statut.ACCEPTEE).isEmpty()
-                    && EmploiDuTemps.get().coursPendant(s.getNom(), date, debut, fin).isEmpty()) libres.add(s);
+                    && presence.coursActifs(s.getNom(), date, debut, fin).isEmpty()) libres.add(s);
         }
         return libres;
     }
@@ -158,8 +160,4 @@ public class ReservationController {
         return l;
     }
 
-    public java.util.Map<String, double[]> statistiques() throws SQLException {
-        libererAbsents();
-        return reservationDAO.statistiquesParSalle();
-    }
 }

@@ -87,3 +87,10 @@ ne peut pas être signalé deux fois pour la même salle tant qu'il n'est pas r�
 - Règle 10 : impossible de réserver une salle pendant un cours prévu (recherche de salles libres, réservation et validation par l'admin).
 - Onglet « Planning des salles » : la semaine d'une salle (cours, réservations, créneaux libres → clic pour réserver).
 - Au premier lancement en mode local, les salles réelles de la FSM sont créées à partir des emplois du temps (capacité estimée).
+
+## Présence des enseignants à leurs cours (règle 11)
+- Chaque enseignant relie son compte à son nom dans l'emploi du temps (onglet « Mes cours du jour »).
+- Le jour du cours, il clique sur « Je suis là » (de 10 minutes avant à 15 minutes après le début).
+- Sans confirmation 15 minutes après le début, le cours est considéré comme non assuré : la salle devient libre jusqu'à la fin de la séance,
+  elle apparaît « Cours libéré » dans le planning et peut être réservée. L'enseignant et l'administration reçoivent une notification.
+- Seuls les cours des enseignants inscrits sur la plateforme sont concernés.

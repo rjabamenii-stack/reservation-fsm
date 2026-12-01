@@ -32,6 +32,7 @@ public class EmploiDuTemps {
 
     private static EmploiDuTemps instance;
     private final Map<String, List<Cours>> parSalle = new TreeMap<>();
+    private final Set<String> enseignants = new TreeSet<>();
     private String json = "{\"classes\":[],\"seances\":[]}";
 
     public static String normaliser(String salle) { return salle == null ? "" : salle.toUpperCase().replaceAll("\\s+", " ").trim(); }
@@ -50,6 +51,26 @@ public class EmploiDuTemps {
 
     public String getJson() { return json; }
     public Set<String> getSalles() { return parSalle.keySet(); }
+    public Set<String> getEnseignants() { return enseignants; }
+
+    /** Noms d'enseignants d'un cours (un cours peut avoir plusieurs enseignants : « A.X, B.Y »). */
+    public static List<String> enseignantsDe(Cours c) {
+        List<String> l = new ArrayList<>();
+        for (String p : c.enseignant.split(",")) if (!p.isBlank()) l.add(p.trim());
+        return l;
+    }
+
+    /** Cours d'un enseignant à une date (semaine A ou B selon la date). */
+    public List<Cours> coursDe(String enseignant, LocalDate date) {
+        List<Cours> res = new ArrayList<>();
+        int jour = date.getDayOfWeek().getValue() - 1;
+        char sem = semaine(date);
+        for (List<Cours> l : parSalle.values())
+            for (Cours c : l)
+                if (c.semaine == sem && c.jour == jour && enseignantsDe(c).contains(enseignant)) res.add(c);
+        res.sort(Comparator.comparing(c -> c.debut));
+        return res;
+    }
 
     @SuppressWarnings("unchecked")
     private void charger(String texte) {
@@ -68,6 +89,7 @@ public class EmploiDuTemps {
             int premiere = Integer.parseInt(n[0].trim()) - 1, derniere = Integer.parseInt(n[n.length - 1].trim()) - 1;
             List<String> cls = new ArrayList<>();
             for (Object i : (List<Object>) s.get(6)) cls.add((String) classes.get(((Number) i).intValue()));
+            for (String p : ((String) s.get(5)).split(",")) if (!p.isBlank()) enseignants.add(p.trim());
             parSalle.computeIfAbsent(salle, k -> new ArrayList<>()).add(new Cours(((String) s.get(0)).charAt(0),
                     ((Number) s.get(1)).intValue(), SEANCES[premiere][0], SEANCES[derniere][1],
                     (String) s.get(3), salle, (String) s.get(5), cls));

@@ -16,6 +16,7 @@ import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.*;
 
@@ -28,6 +29,7 @@ public class WebServer {
     private final ReservationController resCtrl = new ReservationController();
     private final AdminController adminCtrl = new AdminController();
     private final ReclamationController reclCtrl = new ReclamationController();
+    private final PresenceCoursController presence = new PresenceCoursController();
     private final Map<String, Integer> sessions = new HashMap<>();   // jeton -> id utilisateur
     private final SecureRandom random = new SecureRandom();
 
@@ -159,6 +161,7 @@ public class WebServer {
     }
 
     private String api(HttpExchange ex, String chemin, Map<String, String> p) throws Exception {
+        presence.notifierLiberes();   // enseignants absents : prévenir et libérer les salles
         switch (chemin) {
             // ----- authentification
             case "/api/connexion": {
@@ -249,6 +252,54 @@ public class WebServer {
                 }
                 return sb.append(']').toString();
             }
+            // ----- présence des enseignants à leurs cours (règle 11)
+            case "/api/enseignants-emploi": {
+                connecte(ex);
+                StringBuilder sb = new StringBuilder("[");
+                for (String n : presence.enseignants()) { if (sb.length() > 1) sb.append(','); sb.append(Json.str(n)); }
+                return sb.append(']').toString();
+            }
+            case "/api/lier-emploi": {
+                presence.lier(connecte(ex), texte(p, "nom"));
+                return OK;
+            }
+            case "/api/mes-cours": {
+                Utilisateur u = connecte(ex);
+                LocalDate jour = LocalDate.now();
+                LocalDateTime maintenant = LocalDateTime.now();
+                String nom = presence.nomEmploi(u);
+                StringBuilder sb = new StringBuilder("{\"nom\":").append(nom == null ? "null" : Json.str(nom))
+                        .append(",\"date\":").append(Json.str(jour.toString())).append(",\"cours\":[");
+                boolean premier = true;
+                for (EmploiDuTemps.Cours c : presence.mesCours(u, jour)) {
+                    if (!premier) sb.append(',');
+                    premier = false;
+                    sb.append("{\"salle\":").append(Json.str(c.salle)).append(",\"debut\":").append(Json.str(c.debut.toString()))
+                      .append(",\"fin\":").append(Json.str(c.fin.toString())).append(",\"matiere\":").append(Json.str(c.matiere))
+                      .append(",\"classes\":").append(Json.str(String.join(", ", c.classes)))
+                      .append(",\"etat\":").append(Json.str(presence.etat(c, jour, maintenant).name())).append('}');
+                }
+                return sb.append("]}").toString();
+            }
+            case "/api/confirmer-cours": {
+                LocalTime deb;
+                try { deb = LocalTime.parse(p.get("debut")); } catch (Exception e) { throw new Erreur(400, "Heure invalide."); }
+                presence.confirmer(connecte(ex), texte(p, "salle"), deb);
+                return OK;
+            }
+            case "/api/cours-liberes": {
+                connecte(ex);
+                LocalDate du, au;
+                try { du = LocalDate.parse(p.get("du")); au = LocalDate.parse(p.get("au")); } catch (Exception e) { throw new Erreur(400, "Dates invalides."); }
+                StringBuilder sb = new StringBuilder("[");
+                for (LocalDate d = du; !d.isAfter(au); d = d.plusDays(1))
+                    for (EmploiDuTemps.Cours c : presence.coursLiberes(texte(p, "salle"), d)) {
+                        if (sb.length() > 1) sb.append(',');
+                        sb.append("{\"date\":").append(Json.str(d.toString())).append(",\"debut\":").append(Json.str(c.debut.toString()))
+                          .append(",\"fin\":").append(Json.str(c.fin.toString())).append('}');
+                    }
+                return sb.append(']').toString();
+            }
             case "/api/problemes": {   // problèmes non résolus, affichés dans la recherche de salles
                 connecte(ex);
                 return Json.liste(reclCtrl.nonResolues(), Json::reclamation);
@@ -293,9 +344,6 @@ public class WebServer {
             case "/api/admin/reservations":
                 admin(ex);
                 return Json.liste(resCtrl.toutesLesReservations(), Json::reservation);
-            case "/api/admin/statistiques":
-                admin(ex);
-                return Json.stats(resCtrl.statistiques());
             case "/api/admin/salles":
                 admin(ex);
                 return Json.liste(adminCtrl.listerSalles(), Json::salle);

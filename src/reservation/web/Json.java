@@ -68,14 +68,4 @@ public class Json {
         for (T t : items) { if (sb.length() > 1) sb.append(','); sb.append(f.apply(t)); }
         return sb.append(']').toString();
     }
-
-    public static String stats(Map<String, double[]> st) {
-        StringBuilder sb = new StringBuilder("[");
-        for (Map.Entry<String, double[]> e : st.entrySet()) {
-            if (sb.length() > 1) sb.append(',');
-            sb.append("{\"salle\":").append(str(e.getKey())).append(",\"nombre\":").append((int) e.getValue()[0])
-              .append(",\"heures\":").append(String.format(java.util.Locale.US, "%.1f", e.getValue()[1])).append('}');
-        }
-        return sb.append(']').toString();
-    }
 }

@@ -10,4 +10,4 @@ RUN mkdir out \
 ENV DATA_DIR=/app/data
 RUN mkdir -p /app/data
 EXPOSE 8080
-CMD ["java", "-cp", "out:lib/postgresql.jar", "reservation.web.WebServer"]
+CMD ["java", "-Duser.timezone=Africa/Tunis", "-cp", "out:lib/postgresql.jar", "reservation.web.WebServer"]

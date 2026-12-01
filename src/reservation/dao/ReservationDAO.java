@@ -125,18 +125,4 @@ public class ReservationDAO {
             }
         }
     }
-
-    /** Statistiques : nombre de réservations acceptées et heures réservées par salle. */
-    public Map<String, double[]> statistiquesParSalle() throws SQLException {
-        if (DBConnection.estLocal()) { LocalStore L = LocalStore.get(); Map<String, double[]> st = new LinkedHashMap<>(); for (Salle s : new SalleDAO().listerToutes()) st.put(s.getNom(), new double[]{0, 0}); for (Reservation r : L.reservations) if (r.getStatut() == Statut.ACCEPTEE && st.containsKey(r.getSalle().getNom())) { double[] v = st.get(r.getSalle().getNom()); v[0]++; v[1] += java.time.Duration.between(r.getHeureDebut(), r.getHeureFin()).toMinutes() / 60.0; } List<Map.Entry<String, double[]>> e = new ArrayList<>(st.entrySet()); e.sort((a, b) -> Double.compare(b.getValue()[0], a.getValue()[0])); Map<String, double[]> res = new LinkedHashMap<>(); for (Map.Entry<String, double[]> x : e) res.put(x.getKey(), x.getValue()); return res; }
-        String sql = "SELECT s.nom, COUNT(r.id), " +
-                     "NVL(SUM((TO_DATE(r.heure_fin,'HH24:MI') - TO_DATE(r.heure_debut,'HH24:MI')) * 24), 0) " +
-                     "FROM salle s LEFT JOIN reservation r ON r.id_salle = s.id AND r.statut = 'ACCEPTEE' " +
-                     "GROUP BY s.id, s.nom ORDER BY COUNT(r.id) DESC";
-        Map<String, double[]> stats = new LinkedHashMap<>();
-        try (Statement st = DBConnection.getConnexion().createStatement(); ResultSet rs = st.executeQuery(sql)) {
-            while (rs.next()) stats.put(rs.getString(1), new double[]{rs.getInt(2), rs.getDouble(3)});
-        }
-        return stats;
-    }
 }

@@ -1,5 +1,7 @@
 package reservation.util;
 
+import java.util.*;
+
 import reservation.model.*;
 
 import java.io.*;
@@ -19,6 +21,12 @@ public class LocalStore implements Serializable {
     public final List<Reservation> reservations = new ArrayList<>();
     public final List<Notification> notifications = new ArrayList<>();
     public List<Reclamation> reclamations = new ArrayList<>();
+    /** Enseignant -> son nom dans l'emploi du temps de la FSM (ex. « F.OUAJA »). */
+    public Map<Integer, String> nomsEmploi = new HashMap<>();
+    /** Cours où l'enseignant a confirmé sa présence : « date|salle|début ». */
+    public Set<String> presencesCours = new HashSet<>();
+    /** Cours libérés déjà signalés par une notification. */
+    public Set<String> coursLiberesNotifies = new HashSet<>();
     private int compteur = 0;
 
     private LocalStore() { }
@@ -33,6 +41,9 @@ public class LocalStore implements Serializable {
                 try (ObjectInputStream in = new ObjectInputStream(new ByteArrayInputStream(donnees))) {
                     instance = (LocalStore) in.readObject();
                     if (instance.reclamations == null) instance.reclamations = new ArrayList<>();   // ancien fichier
+                    if (instance.nomsEmploi == null) instance.nomsEmploi = new HashMap<>();
+                    if (instance.presencesCours == null) instance.presencesCours = new HashSet<>();
+                    if (instance.coursLiberesNotifies == null) instance.coursLiberesNotifies = new HashSet<>();
                 } catch (Exception e) {
                     instance = null;
                 }

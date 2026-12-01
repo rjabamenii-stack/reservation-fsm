@@ -32,8 +32,6 @@ public class AdminFrame extends JFrame {
     private final DefaultTableModel mToutes = UI.modele("Utilisateur", "Salle", "Date", "Début", "Fin", "Statut");
     private final JTable tToutes = UI.table(mToutes);
 
-    private final DefaultTableModel mStats = UI.modele("Salle", "Réservations acceptées", "Heures réservées");
-    private final StatistiquesPanel graphique = new StatistiquesPanel();
 
     public AdminFrame(Utilisateur admin) {
         setTitle("Réservation de salles - Administration");
@@ -50,7 +48,6 @@ public class AdminFrame extends JFrame {
         onglets.addTab("Salles", ongletSalles());
         onglets.addTab("Utilisateurs", ongletUtilisateurs());
         onglets.addTab("Toutes les réservations", new JScrollPane(tToutes));
-        onglets.addTab("Statistiques", ongletStats());
         onglets.addTab("Mon profil", new ProfilPanel(admin));
         onglets.addChangeListener(e -> charger(onglets.getSelectedIndex()));
         add(onglets, BorderLayout.CENTER);
@@ -106,13 +103,6 @@ public class AdminFrame extends JFrame {
                     for (Reservation r : resCtrl.toutesLesReservations())
                         mToutes.addRow(new Object[]{r.getUtilisateur().getNomComplet(), r.getSalle().getNom(),
                                 r.getDate().format(UI.FD), r.getHeureDebut(), r.getHeureFin(), UI.statutHtml(r.getStatut())});
-                    break;
-                case 4:
-                    Map<String, double[]> st = resCtrl.statistiques();
-                    mStats.setRowCount(0);
-                    for (Map.Entry<String, double[]> e : st.entrySet())
-                        mStats.addRow(new Object[]{e.getKey(), (int) e.getValue()[0], String.format("%.1f h", e.getValue()[1])});
-                    graphique.setDonnees(st);
                     break;
                 default:
             }
@@ -190,11 +180,4 @@ public class AdminFrame extends JFrame {
         charger(2);
     }
 
-    private JPanel ongletStats() {
-        JPanel p = new JPanel(new GridLayout(1, 2));
-        p.add(new JScrollPane(UI.table(mStats)));
-        graphique.setBackground(Color.WHITE);
-        p.add(graphique);
-        return p;
-    }
 }

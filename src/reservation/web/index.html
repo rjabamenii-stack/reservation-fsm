@@ -135,11 +135,21 @@
   <section id="vue-utilisateur" class="cache">
     <div class="onglets">
       <button data-onglet="u-reserver" class="actif">Réserver une salle</button>
+      <button data-onglet="u-cours" class="seul-prof cache">Mes cours du jour</button>
       <button data-onglet="u-mes">Mes réservations</button>
       <button data-onglet="u-notifs">Notifications</button>
       <button data-onglet="u-planning">Planning des salles</button>
       <button data-onglet="u-reclam">Réclamations</button>
       <button data-onglet="u-profil">Mon profil</button>
+    </div>
+
+    <div id="u-cours" class="onglet cache">
+      <div class="carte">
+        <h2>Mes cours d'aujourd'hui</h2>
+        <p style="margin:-6px 0 14px;color:var(--gris)">Arrivé en salle ? Cliquez sur « Je suis là » au plus tard 15 minutes après le début du cours.
+          Sinon, le cours est considéré comme non assuré et la salle est libérée pour les autres jusqu'à la fin de la séance.</p>
+        <div id="cours-contenu"></div>
+      </div>
     </div>
 
     <div id="u-reserver" class="onglet">
@@ -221,7 +231,6 @@
       <button data-onglet="a-reservations">Toutes les réservations</button>
       <button data-onglet="a-planning">Planning des salles</button>
       <button data-onglet="a-reclam" id="b-reclam">Réclamations</button>
-      <button data-onglet="a-stats">Statistiques</button>
     </div>
 
     <div id="a-demandes" class="onglet">
@@ -267,12 +276,6 @@
       <div class="carte"><h2>Réclamations sur l’état des salles</h2>
         <div class="table-scroll"><table><thead><tr><th>Salle</th><th>Problème</th><th>Détail</th><th>Signalé par</th><th>Date</th><th>Statut</th><th></th></tr></thead>
         <tbody id="t-reclam"></tbody></table></div></div>
-    </div>
-    <div id="a-stats" class="onglet cache">
-      <div class="carte"><h2>Réservations acceptées par salle</h2>
-        <div class="barres" id="g-barres"></div><div class="noms" id="g-noms"></div>
-        <div class="table-scroll" style="margin-top:18px"><table><thead><tr><th>Salle</th><th>Réservations acceptées</th><th>Heures réservées</th></tr></thead>
-        <tbody id="t-stats"></tbody></table></div></div>
     </div>
   </section>
 </main>
@@ -332,8 +335,8 @@ document.querySelectorAll(".onglets").forEach(barre => barre.addEventListener("c
 }));
 
 function charger(onglet) {
-  const f = { "u-mes": chargerMes, "u-notifs": chargerNotifs, "u-profil": chargerProfil, "a-demandes": chargerDemandes,
-              "a-salles": chargerSalles, "a-utilisateurs": chargerUtilisateurs, "a-reservations": chargerToutes, "a-stats": chargerStats,
+  const f = { "u-mes": chargerMes, "u-notifs": chargerNotifs, "u-profil": chargerProfil, "u-cours": chargerCours, "a-demandes": chargerDemandes,
+              "a-salles": chargerSalles, "a-utilisateurs": chargerUtilisateurs, "a-reservations": chargerToutes,
               "u-reclam": chargerReclamUtilisateur, "a-reclam": chargerReclamAdmin,
               "u-planning": () => chargerPlanning("u-planning"), "a-planning": () => chargerPlanning("a-planning") }[onglet];
   if (f) f().catch(erreur);
@@ -362,6 +365,7 @@ function demarrer() {
   $("entete-utilisateur").classList.remove("cache");
   const roles = { ADMIN: "Administrateur", ENSEIGNANT: "Enseignant", ETUDIANT: "Étudiant" };
   $("nom-utilisateur").textContent = `${moi.prenom} ${moi.nom} · ${roles[moi.role]}`;
+  document.querySelectorAll(".seul-prof").forEach(b => b.classList.toggle("cache", moi.role !== "ENSEIGNANT"));
   if (moi.role === "ADMIN") { afficher("vue-admin"); chargerDemandes().catch(erreur); chargerReclamAdmin().catch(() => {}); }
   else afficher("vue-utilisateur");
 }
@@ -509,12 +513,34 @@ async function chargerToutes() {
       <td>${r.debut} – ${r.fin}</td><td>${statut(r.statut)}</td></tr>`).join("")
     : `<tr><td colspan="5" class="vide">Aucune réservation.</td></tr>`;
 }
-async function chargerStats() {
-  const l = await api("admin/statistiques");
-  const max = Math.max(1, ...l.map(s => s.nombre));
-  $("g-barres").innerHTML = l.map(s => `<div class="barre"><span>${s.nombre}</span><div style="height:${s.nombre / max * 85}%"></div></div>`).join("");
-  $("g-noms").innerHTML = l.map(s => `<div>${esc(s.salle)}</div>`).join("");
-  $("t-stats").innerHTML = l.map(s => `<tr><td>${esc(s.salle)}</td><td>${s.nombre}</td><td>${s.heures} h</td></tr>`).join("");
+
+// ---------- présence des enseignants à leurs cours (règle 11)
+const ETAT_COURS = { A_VENIR: ["À venir", "EN_ATTENTE"], A_CONFIRMER: ["À confirmer maintenant", "EN_COURS"], CONFIRME: ["Présence confirmée", "ACCEPTEE"],
+                     LIBERE: ["Salle libérée (absence)", "REFUSEE"], TERMINE: ["Terminé", "ANNULEE"] };
+async function chargerCours() {
+  const z = $("cours-contenu");
+  const m = await api("mes-cours");
+  if (!m.nom) {
+    const noms = await api("enseignants-emploi");
+    z.innerHTML = `<p>Pour voir vos cours, choisissez votre nom tel qu'il apparaît dans l'emploi du temps de la FSM.</p>
+      <div class="barre-planning"><div style="flex:1;min-width:240px"><label>Mon nom dans l'emploi du temps</label>
+        <input id="cours-nom" list="liste-ens" placeholder="Ex : F.OUAJA"><datalist id="liste-ens">${noms.map(n => `<option value="${esc(n)}">`).join("")}</datalist></div>
+        <div><button onclick="lierEmploi()">Valider</button></div></div>`;
+    return;
+  }
+  z.innerHTML = `<p><b>${esc(m.nom)}</b> · ${dateFr(m.date)}</p>` + (m.cours.length
+    ? `<div class="table-scroll"><table><thead><tr><th>Horaire</th><th>Salle</th><th>Cours</th><th>Classes</th><th>État</th><th></th></tr></thead><tbody>
+      ${m.cours.map(c => `<tr><td>${c.debut} – ${c.fin}</td><td><b>${esc(c.salle)}</b></td><td>${esc(c.matiere)}</td><td><small>${esc(c.classes)}</small></td>
+        <td><span class="statut ${ETAT_COURS[c.etat][1]}">${ETAT_COURS[c.etat][0]}</span></td>
+        <td>${c.etat === "A_CONFIRMER" ? `<button class="vert petit" onclick="confirmerCours('${esc(c.salle).replace(/'/g, "\\'")}', '${c.debut}')">Je suis là</button>` : ""}</td></tr>`).join("")}
+      </tbody></table></div>`
+    : `<p class="vide">Aucun cours aujourd'hui dans votre emploi du temps.</p>`);
+}
+async function lierEmploi() {
+  try { await api("lier-emploi", { nom: $("cours-nom").value }); message("Votre compte est relié à votre emploi du temps."); chargerCours(); } catch (e) { erreur(e); }
+}
+async function confirmerCours(salle, debut) {
+  try { await api("confirmer-cours", { salle, debut }); message("Présence confirmée : la salle reste réservée à votre cours."); chargerCours(); } catch (e) { erreur(e); }
 }
 
 // ---------- réclamations
@@ -611,8 +637,9 @@ async function afficherPlanning(id) {
   zone.querySelector(".pl-date").value = dateLocale(lundi);
   const samedi = new Date(lundi); samedi.setDate(samedi.getDate() + 5);
   zone.querySelector(".pl-ab").textContent = "Semaine " + semaineAB(lundi);
-  let resas = [];
+  let resas = [], liberes = [];
   try { resas = await api("reservations-salle?" + new URLSearchParams({ salle, du: dateLocale(lundi), au: dateLocale(samedi) })); } catch (e) { erreur(e); }
+  try { liberes = await api("cours-liberes?" + new URLSearchParams({ salle, du: dateLocale(lundi), au: dateLocale(samedi) })); } catch (e) { }
   const maintenant = new Date();
   let h = `<table class="planning"><tr><th style="width:92px"></th>${SEANCES_FSM.map((s, i) => `<th>Séance ${i + 1}<small>${s[0]} – ${s[1]}</small></th>`).join("")}</tr>`;
   for (let j = 0; j < 6; j++) {
@@ -621,6 +648,14 @@ async function afficherPlanning(id) {
     for (let s = 0; s < 6; ) {
       const [deb, fin] = SEANCES_FSM[s];
       const c = coursPendant(salle, ds, deb, fin)[0];
+      if (c && liberes.some(l => l.date === ds && l.debut === c.debut)) {   // enseignant absent : salle libérée
+        const span = c.n[c.n.length - 1] - (s + 1) + 1;
+        const q = new Date(); q.setMinutes(Math.ceil((q.getMinutes() + 1) / 15) * 15, 0, 0);
+        const depuis = ds === dateLocale(new Date()) ? q.toTimeString().slice(0, 5) : c.debut;
+        h += `<td colspan="${span}"><div class="creneau libre"${depuis < c.fin && moi.role !== "ADMIN" ? ` onclick="reserverCreneau('${esc(salle).replace(/'/g, "\\'")}', '${ds}', '${depuis}', '${c.fin}')"` : ""}>
+          <span><b>Cours libéré</b><br><small>${esc(c.matiere)} · enseignant absent</small><br>${moi.role !== "ADMIN" ? "Réserver" : "Salle libre"}</span></div></td>`;
+        s += span; continue;
+      }
       if (c) {
         const span = c.n[c.n.length - 1] - (s + 1) + 1;
         const cls = c.classes.length ? esc(c.classes[0].slice(0, 42)) + (c.classes.length > 1 ? ` +${c.classes.length - 1}` : "") : "";
