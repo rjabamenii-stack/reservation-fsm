@@ -149,8 +149,8 @@ public class WebServer {
                 envoyer(ex, 200, "application/json; charset=utf-8", EmploiDuTemps.get().getJson().getBytes(StandardCharsets.UTF_8));
                 return;
             }
-            if (chemin.equals("/fsm.jpg")) {                       // photo de la FSM (page d'accueil)
-                try (InputStream in = WebServer.class.getResourceAsStream("fsm.jpg")) {
+            if (chemin.equals("/fsm.jpg") || chemin.matches("/img/[a-z0-9_-]+\\.jpg")) {   // images de la page d'accueil
+                try (InputStream in = WebServer.class.getResourceAsStream(chemin.substring(1))) {
                     if (in != null) { envoyer(ex, 200, "image/jpeg", in.readAllBytes()); return; }
                 }
             }
