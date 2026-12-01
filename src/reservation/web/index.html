@@ -86,6 +86,9 @@
     header h1 { font-size: 16px; }
     td, th { padding: 7px; font-size: 13px; }
   }
+  .scanner-bloc { background: var(--bleu-clair); border-radius: 12px; padding: 16px; margin-bottom: 18px; text-align: center; }
+  .scanner-bloc > button { font-size: 18px; padding: 14px 22px; }
+  #scan-video { width: 100%; max-width: 420px; border-radius: 12px; margin-top: 14px; background: #000; display: block; margin-left: auto; margin-right: auto; }
   /* QR codes de présence */
   .grille-qr { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 14px; }
   .carte-qr { border: 2px solid var(--bleu); border-radius: 12px; padding: 14px; text-align: center; background: #fff; break-inside: avoid; }
@@ -162,8 +165,16 @@
     <div id="u-cours" class="onglet cache">
       <div class="carte">
         <h2>Mes cours d'aujourd'hui</h2>
-        <p style="margin:-6px 0 14px;color:var(--gris)">Arrivé en salle ? Cliquez sur « Je suis là » au plus tard 15 minutes après le début du cours.
+        <p style="margin:-6px 0 14px;color:var(--gris)">Arrivé en salle ? Scannez le QR code collé sur la porte, au plus tard 15 minutes après le début du cours.
           Sinon, le cours est considéré comme non assuré et la salle est libérée pour les autres jusqu'à la fin de la séance.</p>
+        <div class="scanner-bloc">
+          <button class="vert" onclick="ouvrirScanner()">📷 Scanner le QR code de la salle</button>
+          <div id="scanner" class="cache">
+            <video id="scan-video" playsinline muted></video>
+            <p id="scan-etat" style="color:var(--gris);margin:8px 0">Placez le QR code de la porte devant la caméra…</p>
+            <button class="gris" onclick="fermerScanner()">Fermer</button>
+          </div>
+        </div>
         <div id="cours-contenu"></div>
       </div>
     </div>
@@ -551,22 +562,33 @@ const ETAT_COURS = { A_VENIR: ["À venir", "EN_ATTENTE"], A_CONFIRMER: ["À conf
 async function chargerCours() {
   const z = $("cours-contenu");
   const m = await api("mes-cours");
-  if (!m.nom) {
+  if (!m.nom || CHANGER_NOM) {
+    CHANGER_NOM = false;
     const noms = await api("enseignants-emploi");
+    // aide pour la démo : enseignants qui ont un cours à confirmer en ce moment
+    await chargerEmplois();
+    const now = new Date(), j = (now.getDay() + 6) % 7, wk = semaineAB(now), hm = now.toTimeString().slice(0, 5);
+    const ajout = (h, m) => { const d = new Date(now); const [a, b] = h.split(":"); d.setHours(+a, +b + m, 0, 0); return d.toTimeString().slice(0, 5); };
+    const maintenant = [...new Set(EMPLOIS.seances.filter(x => x[0] === wk && x[1] === j && x[4]).filter(x => {
+      const deb = SEANCES_FSM[+x[2].split(",")[0] - 1][0]; return ajout(deb, -10) <= hm && hm < ajout(deb, 15); })
+      .flatMap(x => x[5].split(",").map(n => n.trim()).filter(Boolean)))].sort();
     z.innerHTML = `<p>Pour voir vos cours, choisissez votre nom tel qu'il apparaît dans l'emploi du temps de la FSM.</p>
+      ${maintenant.length ? `<p style="color:var(--gris)">Ont un cours à confirmer en ce moment : ${maintenant.slice(0, 12).map(n => `<a href="#" onclick="$('cours-nom').value='${esc(n)}';return false">${esc(n)}</a>`).join(", ")}</p>` : ""}
       <div class="barre-planning"><div style="flex:1;min-width:240px"><label>Mon nom dans l'emploi du temps</label>
         <input id="cours-nom" list="liste-ens" placeholder="Ex : F.OUAJA"><datalist id="liste-ens">${noms.map(n => `<option value="${esc(n)}">`).join("")}</datalist></div>
         <div><button onclick="lierEmploi()">Valider</button></div></div>`;
     return;
   }
-  z.innerHTML = `<p><b>${esc(m.nom)}</b> · ${dateFr(m.date)}</p>` + (m.cours.length
+  z.innerHTML = `<p><b>${esc(m.nom)}</b> · ${dateFr(m.date)} · <a href="#" onclick="changerNom(event)">changer de nom</a></p>` + (m.cours.length
     ? `<div class="table-scroll"><table><thead><tr><th>Horaire</th><th>Salle</th><th>Cours</th><th>Classes</th><th>État</th><th></th></tr></thead><tbody>
       ${m.cours.map(c => `<tr><td>${c.debut} – ${c.fin}</td><td><b>${esc(c.salle)}</b></td><td>${esc(c.matiere)}</td><td><small>${esc(c.classes)}</small></td>
         <td><span class="statut ${ETAT_COURS[c.etat][1]}">${ETAT_COURS[c.etat][0]}</span></td>
-        <td>${c.etat === "A_CONFIRMER" ? `<button class="vert petit" onclick="confirmerCours('${esc(c.salle).replace(/'/g, "\\'")}', '${c.debut}')">Je suis là</button>` : ""}</td></tr>`).join("")}
+        <td>${c.etat === "A_CONFIRMER" ? `<button class="vert petit" onclick="ouvrirScanner()">📷 Scanner</button>` : ""}</td></tr>`).join("")}
       </tbody></table></div>`
     : `<p class="vide">Aucun cours aujourd'hui dans votre emploi du temps.</p>`);
 }
+let CHANGER_NOM = false;
+function changerNom(e) { e.preventDefault(); CHANGER_NOM = true; chargerCours(); }
 async function lierEmploi() {
   try { await api("lier-emploi", { nom: $("cours-nom").value }); message("Votre compte est relié à votre emploi du temps."); chargerCours(); } catch (e) { erreur(e); }
 }
@@ -597,12 +619,48 @@ function afficherQr() {
     return `<div class="carte-qr"><b>${esc(s.salle)}</b>${q.createSvgTag({ cellSize: 4, margin: 2 })}<small>Scannez en arrivant pour confirmer votre présence</small></div>`;
   }).join("") || `<p class="vide">Aucune salle.</p>`;
 }
-async function traiterQr() {
-  const q = new URLSearchParams(location.search);
-  if (!q.get("presence")) return;
-  history.replaceState(null, "", location.pathname);           // le lien ne sert qu'une fois
+// scanner intégré : caméra du téléphone + lecture du QR code
+let FLUX = null;
+function chargerJsQr() {
+  return window.jsQR ? Promise.resolve() : new Promise((ok, ko) => {
+    const s = document.createElement("script");
+    s.src = "https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js";
+    s.onload = ok; s.onerror = () => ko(new Error("Impossible de charger le lecteur de QR codes."));
+    document.head.appendChild(s);
+  });
+}
+async function ouvrirScanner() {
+  try {
+    await chargerJsQr();
+    FLUX = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+  } catch (e) {
+    return erreur(new Error("Caméra indisponible : autorisez la caméra, ou scannez le QR code avec l'appareil photo du téléphone."));
+  }
+  $("scanner").classList.remove("cache");
+  const v = $("scan-video"); v.srcObject = FLUX; await v.play();
+  const c = document.createElement("canvas"), ctx = c.getContext("2d", { willReadFrequently: true });
+  const boucle = () => {
+    if (!FLUX) return;
+    if (v.readyState === v.HAVE_ENOUGH_DATA) {
+      c.width = v.videoWidth; c.height = v.videoHeight; ctx.drawImage(v, 0, 0);
+      const code = jsQR(ctx.getImageData(0, 0, c.width, c.height).data, c.width, c.height);
+      if (code) {
+        let u; try { u = new URL(code.data); } catch (e) { u = null; }
+        if (u && u.searchParams.get("presence")) { fermerScanner(); return validerQr(u.searchParams.get("presence"), u.searchParams.get("k") || ""); }
+        $("scan-etat").textContent = "Ce QR code n'est pas un QR code de salle.";
+      }
+    }
+    requestAnimationFrame(boucle);
+  };
+  boucle();
+}
+function fermerScanner() {
+  if (FLUX) FLUX.getTracks().forEach(t => t.stop());
+  FLUX = null; $("scanner").classList.add("cache");
+}
+async function validerQr(salle, k) {
   let ok = true, texte;
-  try { texte = (await api("presence-qr", { salle: q.get("presence"), k: q.get("k") || "" })).message; }
+  try { texte = (await api("presence-qr", { salle, k })).message; }
   catch (e) { ok = false; texte = e.message; }
   const d = document.createElement("div");
   d.className = "qr-ok";
@@ -611,6 +669,12 @@ async function traiterQr() {
     <button style="margin-top:12px" onclick="this.closest('.qr-ok').remove()">OK</button></div>`;
   document.body.appendChild(d);
   if (moi.role === "ENSEIGNANT") chargerCours().catch(() => {});
+}
+async function traiterQr() {
+  const q = new URLSearchParams(location.search);
+  if (!q.get("presence")) return;
+  history.replaceState(null, "", location.pathname);           // le lien ne sert qu'une fois
+  validerQr(q.get("presence"), q.get("k") || "");
 }
 
 // ---------- réclamations
