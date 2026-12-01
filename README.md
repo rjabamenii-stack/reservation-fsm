@@ -115,3 +115,7 @@ ne peut pas être signalé deux fois pour la même salle tant qu'il n'est pas r�
 - Les étudiants rejoignent un club en un clic et sont prévenus de ses événements.
 - Le responsable organise un événement : il choisit une salle libre ; la réservation suit toutes les règles (conflits, emploi du temps, capacité, validation par l'administration).
 - Une fois l'événement accepté, les membres reçoivent une notification et chacun peut s'inscrire, dans la limite des places prévues.
+
+## Recherche « Où est… ? »
+
+Onglet pour les étudiants et les enseignants : on cherche dans les emplois du temps de la FSM par nom d'enseignant, de classe (ex. 2BTD5TP09), de filière (licence, prépa MP/PC, mastère), de matière ou de salle, pour un jour et une heure (« Maintenant » par défaut). Le site répond directement : « BOUKADIDA.A est en INF.307, de 10:15 à 11:45, pour génie logiciel TP ».

@@ -111,6 +111,9 @@
   .evt h3 { margin: 0 0 3px; font-size: 16px; }
   .evt small { color: var(--gris); }
   @media (max-width: 560px) { .evt { grid-template-columns: 64px 1fr; } .evt > div:last-child { grid-column: 1 / -1; } }
+  .reponse-ch { font-size: 18px; margin: 0 0 14px; padding: 14px 16px; border-radius: 10px; background: #eef4fc; border-left: 4px solid var(--bleu); line-height: 1.45; }
+  .reponse-ch.rien { background: #fff6ec; border-left-color: #ff7a1a; }
+  #t-chercher small { color: var(--gris); }
   .grille-qr { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 14px; }
   .carte-qr { border: 2px solid var(--bleu); border-radius: 12px; padding: 14px; text-align: center; background: #fff; break-inside: avoid; }
   .carte-qr b { display: block; font-size: 22px; color: var(--bleu-fonce); }
@@ -282,7 +285,7 @@
     <h3>Pour chaque profil</h3>
     <p>Chacun a son espace et ses outils.</p>
     <div class="profils">
-      <div class="profil"><div class="ic">🎓</div><h4>Étudiant</h4><ul><li>Trouver une salle pour réviser</li><li>Consulter le planning des salles</li><li>Signaler un problème</li><li>Rejoindre un club</li></ul></div>
+      <div class="profil"><div class="ic">🎓</div><h4>Étudiant</h4><ul><li>Trouver une salle pour réviser</li><li>Savoir où est un prof ou une classe</li><li>Signaler un problème</li><li>Rejoindre un club</li></ul></div>
       <div class="profil"><div class="ic">👨‍🏫</div><h4>Enseignant</h4><ul><li>Réserver un rattrapage</li><li>Voir ses cours du jour</li><li>Scanner le QR code de présence</li></ul></div>
       <div class="profil"><div class="ic">🛠️</div><h4>Technicien</h4><ul><li>Recevoir les réclamations</li><li>Réparer et ajouter une photo</li><li>Prévenir l'étudiant</li></ul></div>
       <div class="profil"><div class="ic">🏛️</div><h4>Administration</h4><ul><li>Valider les demandes</li><li>Gérer les salles et les comptes</li><li>Imprimer les QR codes</li></ul></div>
@@ -339,6 +342,7 @@
       <button data-onglet="u-cours" class="seul-prof cache">Mes cours du jour</button>
       <button data-onglet="u-mes">Mes réservations</button>
       <button data-onglet="u-notifs">Notifications</button>
+      <button data-onglet="u-chercher">Où est… ?</button>
       <button data-onglet="u-planning">Planning des salles</button>
       <button data-onglet="u-clubs">Clubs</button>
       <button data-onglet="u-reclam">Réclamations</button>
@@ -395,6 +399,21 @@
 
     <div id="u-notifs" class="onglet cache">
       <div class="carte"><h2>Notifications</h2><div id="l-notifs"></div></div>
+    </div>
+
+    <div id="u-chercher" class="onglet cache">
+      <div class="carte"><h2>Où est mon cours, mon prof, ma classe ?</h2>
+        <p style="margin:-6px 0 14px;color:var(--gris)">Cherchez dans les emplois du temps de la FSM par nom d'enseignant, de classe, de matière ou de salle. Exemples : « SAAD », « 2BTD5TP09 », « prépa MP1 », « licence génie logiciel », « Bib C4 ».</p>
+        <form class="grille" onsubmit="chercherEmploi(event)">
+          <div style="grid-column:span 2"><label>Rechercher</label><input id="ch-q" list="ch-sugg" placeholder="Nom du prof, classe, licence, prépa, matière, salle…" required autocomplete="off"><datalist id="ch-sugg"></datalist></div>
+          <div><label>Jour</label><input id="ch-date" type="date"></div>
+          <div><label>Heure</label><select id="ch-seance"><option value="maintenant">Maintenant</option><option value="">Toute la journée</option></select></div>
+          <div><button style="width:100%">Chercher</button></div>
+        </form>
+      </div>
+      <div class="carte" id="ch-res-carte" style="display:none"><div id="ch-reponse"></div>
+        <div class="table-scroll"><table><thead><tr><th>Horaire</th><th>Salle</th><th>Matière</th><th>Enseignant</th><th>Classes</th></tr></thead>
+        <tbody id="t-chercher"></tbody></table></div></div>
     </div>
 
     <div id="u-planning" class="onglet cache">
@@ -628,11 +647,70 @@ document.querySelectorAll(".onglets").forEach(barre => barre.addEventListener("c
 function charger(onglet) {
   const f = { "u-mes": chargerMes, "u-notifs": chargerNotifs, "u-profil": chargerProfil, "t-profil": chargerProfil, "t-reclam": chargerTech, "u-cours": chargerCours, "a-demandes": chargerDemandes,
               "a-salles": chargerSalles, "a-utilisateurs": chargerUtilisateurs, "a-reservations": chargerToutes,
-              "u-reclam": chargerReclamUtilisateur, "a-reclam": chargerReclamAdmin, "a-qr": chargerQr, "u-clubs": chargerClubs, "a-clubs": chargerClubsAdmin,
+              "u-reclam": chargerReclamUtilisateur, "a-reclam": chargerReclamAdmin, "a-qr": chargerQr, "u-clubs": chargerClubs, "u-chercher": preparerRecherche, "a-clubs": chargerClubsAdmin,
               "u-planning": () => chargerPlanning("u-planning"), "a-planning": () => chargerPlanning("a-planning") }[onglet];
   if (f) f().catch(erreur);
 }
 
+
+
+// ---------- recherche dans les emplois du temps : « où est le prof X à telle heure ? »
+const sansAccent = t => (t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[’']/g, " ");
+function texteClasse(c) {   // mots en plus pour trouver une classe par son type
+  const n = sansAccent(c);
+  return n + (/^(mp|pc)\d/.test(n) ? " prepa preparatoire cycle preparatoire" : "") + (n.includes("mastere") ? " master" : "");
+}
+async function preparerRecherche() {
+  await chargerEmplois();
+  if (!$("ch-date").value) $("ch-date").value = dateLocale(new Date());
+  if ($("ch-seance").options.length < 3)
+    $("ch-seance").insertAdjacentHTML("beforeend", SEANCES_FSM.map((x, i) => `<option value="${i}">Séance ${i + 1} : ${x[0]} – ${x[1]}</option>`).join(""));
+  if (!$("ch-sugg").options.length) {
+    const profs = new Set(); for (const x of EMPLOIS.seances) for (const p of x[5].split(",")) if (p.trim()) profs.add(p.trim());
+    $("ch-sugg").innerHTML = [...profs].sort().concat(EMPLOIS.classes).map(v => `<option value="${esc(v)}">`).join("");
+  }
+}
+async function chercherEmploi(e) {
+  e && e.preventDefault();
+  await preparerRecherche();
+  const mots = sansAccent($("ch-q").value).split(/[\s,;:–-]+/).filter(m => m.length > 0);
+  if (!mots.length) return;
+  const d = new Date($("ch-date").value + "T12:00:00"), j = (d.getDay() + 6) % 7, wk = semaineAB(d);
+  const choix = $("ch-seance").value, now = new Date();
+  let seance = null;
+  if (choix === "maintenant") {
+    const hm = now.toTimeString().slice(0, 5);
+    seance = SEANCES_FSM.findIndex(([a, b]) => a <= hm && hm < b);
+    if (seance < 0) seance = SEANCES_FSM.findIndex(([a]) => a > hm);   // entre deux séances : la suivante
+    if (seance < 0) seance = 99;
+  } else if (choix !== "") seance = +choix;
+  const tous = EMPLOIS.seances.filter(x => x[0] === wk && x[1] === j).filter(x => {
+    const t = sansAccent(x[3] + " " + x[4] + " " + x[5]) + " " + x[6].map(i => texteClasse(EMPLOIS.classes[i])).join(" ");
+    return mots.every(m => t.includes(m));
+  }).map(x => { const n = x[2].split(",").map(Number); return { x, n, debut: SEANCES_FSM[n[0] - 1][0], fin: SEANCES_FSM[n[n.length - 1] - 1][1] }; })
+    .sort((a, b) => a.n[0] - b.n[0] || a.x[4].localeCompare(b.x[4]));
+  const res = seance === null ? tous : tous.filter(c => c.n.includes(seance + 1));
+  const quand = seance === null ? "ce jour-là" : seance === 99 ? "après 18:45" : `à ${SEANCES_FSM[seance][0]}`;
+  const jour = NOMS_JOURS[j] || "Dimanche";
+  let rep;
+  if (j > 5) rep = `<div class="reponse-ch rien">Pas de cours le dimanche.</div>`;
+  else if (res.length === 1) {
+    const c = res[0];
+    rep = `<div class="reponse-ch">${jour} ${dateFr($("ch-date").value)} ${quand} : <b>${esc(c.x[5] || "enseignant non indiqué")}</b> est en <b>${esc(c.x[4] || "salle non indiquée")}</b>, de ${c.debut} à ${c.fin}, pour « ${esc(c.x[3])} ».</div>`;
+  } else if (res.length) rep = `<div class="reponse-ch">${res.length} séances trouvées ${quand}, ${jour.toLowerCase()} ${dateFr($("ch-date").value)}.</div>`;
+  else {
+    const apres = seance !== null && seance !== 99 ? tous.filter(c => c.n[0] > seance + 1) : [];
+    rep = `<div class="reponse-ch rien">Aucun cours trouvé ${quand}, ${jour.toLowerCase()} ${dateFr($("ch-date").value)}.`
+      + (apres.length ? ` Prochain cours : <b>${apres[0].debut}</b> en <b>${esc(apres[0].x[4])}</b> (${esc(apres[0].x[3])}).` : tous.length ? ` Ce jour-là : ${tous.length} séance(s), voir ci-dessous.` : "") + `</div>`;
+  }
+  const liste = res.length ? res : tous;
+  $("ch-res-carte").style.display = "";
+  $("ch-reponse").innerHTML = rep;
+  $("t-chercher").innerHTML = liste.length ? liste.map(c => { const cls = c.x[6].map(i => EMPLOIS.classes[i]);
+      return `<tr><td>${c.debut} – ${c.fin}</td><td><b>${esc(c.x[4] || "—")}</b></td><td>${esc(c.x[3])}</td><td>${esc(c.x[5] || "—")}</td>
+        <td><small>${esc(cls.slice(0, 2).join(" ; "))}${cls.length > 2 ? ` et ${cls.length - 2} autre(s)` : ""}</small></td></tr>`; }).join("")
+    : `<tr><td colspan="5" class="vide">Aucune séance ce jour-là. Essayez un autre jour ou « Toute la journée ».</td></tr>`;
+}
 
 // ---------- clubs de la FSM (règle 14)
 const MOIS_COURTS = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
