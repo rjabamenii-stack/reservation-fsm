@@ -49,6 +49,16 @@ public class WebServer {
         Erreur(int code, String msg) { super(msg); this.code = code; }
     }
 
+    private String reclamationJson(Reclamation c) {
+        String j = Json.reclamation(c);
+        return j.substring(0, j.length() - 1) + reclCtrl.infosTechnicien(c) + "}";
+    }
+
+    private Reclamation reclamationParId(int id) throws Exception {
+        for (Reclamation x : reclCtrl.toutes()) if (x.getId() == id) return x;
+        throw new Erreur(404, "Réclamation introuvable.");
+    }
+
     private Map<String, String> parametres(HttpExchange ex) throws IOException {
         Map<String, String> p = new HashMap<>();
         String q = ex.getRequestURI().getRawQuery();
@@ -345,10 +355,41 @@ public class WebServer {
                 return OK;
             }
             case "/api/mes-reclamations":
-                return Json.liste(reclCtrl.mesReclamations(connecte(ex)), Json::reclamation);
+                return Json.liste(reclCtrl.mesReclamations(connecte(ex)), this::reclamationJson);
             case "/api/admin/reclamations":
                 admin(ex);
-                return Json.liste(reclCtrl.toutes(), Json::reclamation);
+                return Json.liste(reclCtrl.toutes(), this::reclamationJson);
+
+            // ----- technicien (règle 13)
+            case "/api/tech/reclamations": {
+                Utilisateur u = connecte(ex);
+                if (u.getRole() != Role.TECHNICIEN) throw new Erreur(403, "Accès réservé aux techniciens.");
+                return Json.liste(reclCtrl.toutes(), this::reclamationJson);
+            }
+            case "/api/tech/prendre": {
+                Utilisateur u = connecte(ex);
+                reclCtrl.prendreEnCharge(reclamationParId(entier(p, "id")), u);
+                return OK;
+            }
+            case "/api/tech/repare": {
+                Utilisateur u = connecte(ex);
+                reclCtrl.marquerRepare(reclamationParId(entier(p, "id")), u, texte(p, "commentaire"), p.get("photo"));
+                return OK;
+            }
+            case "/api/reclamation-photo": {
+                Utilisateur u = connecte(ex);
+                Reclamation c = reclamationParId(entier(p, "id"));
+                if (u.getRole() == Role.ETUDIANT || u.getRole() == Role.ENSEIGNANT)
+                    if (c.getUtilisateur().getId() != u.getId()) throw new Erreur(403, "Accès refusé.");
+                String ph = reclCtrl.photoApres(c);
+                if (ph == null) throw new Erreur(404, "Pas de photo.");
+                return "{\"photo\":" + Json.str(ph) + "}";
+            }
+            case "/api/admin/creer-technicien": {
+                admin(ex);
+                adminCtrl.creerTechnicien(texte(p, "nom"), texte(p, "prenom"), texte(p, "email"), texte(p, "motDePasse"));
+                return OK;
+            }
             case "/api/admin/reclamation-statut": {
                 admin(ex);
                 int id = entier(p, "id");

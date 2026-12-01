@@ -21,6 +21,11 @@ public class AdminController {
     public void supprimerSalle(Salle s) throws SQLException { salleDAO.supprimer(s.getId()); }
     public List<Salle> listerSalles() throws SQLException { return salleDAO.listerToutes(); }
 
+    /** L'administrateur crée les comptes techniciens (pas d'inscription libre pour ce rôle). */
+    public void creerTechnicien(String nom, String prenom, String email, String motDePasse) throws ReservationException, SQLException {
+        new AuthController().inscrire(nom, prenom, email, motDePasse, Role.TECHNICIEN);
+    }
+
     public List<Utilisateur> listerUtilisateurs() throws SQLException { return utilisateurDAO.listerTous(); }
 
     public void changerEtatCompte(Utilisateur u, boolean actif) throws ReservationException, SQLException {

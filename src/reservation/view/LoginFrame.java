@@ -52,6 +52,10 @@ public class LoginFrame extends JFrame {
             Utilisateur u = auth.connecter(txtEmail.getText(), new String(txtMdp.getPassword()));
             dispose();
             if (u.getRole() == Role.ADMIN) new AdminFrame(u).setVisible(true);
+            else if (u.getRole() == Role.TECHNICIEN) {
+                UI.info(this, "L'espace technicien (réclamations, photos des réparations) est sur le site web.");
+                new LoginFrame().setVisible(true);
+            }
             else new UtilisateurFrame(u).setVisible(true);
         } catch (ReservationException ex) {
             UI.erreur(this, ex.getMessage());

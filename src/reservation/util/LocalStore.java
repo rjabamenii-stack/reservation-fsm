@@ -29,6 +29,10 @@ public class LocalStore implements Serializable {
     public Set<String> coursLiberesNotifies = new HashSet<>();
     /** Salle -> jeton secret de son QR code de présence. */
     public Map<String, String> jetonsSalles = new HashMap<>();
+    /** Réclamation -> technicien qui la traite ; photo après réparation ; date de réparation. */
+    public Map<Integer, Integer> reclamTechnicien = new HashMap<>();
+    public Map<Integer, String> reclamPhoto = new HashMap<>();
+    public Map<Integer, String> reclamRepareLe = new HashMap<>();
     private int compteur = 0;
 
     private LocalStore() { }
@@ -47,6 +51,9 @@ public class LocalStore implements Serializable {
                     if (instance.presencesCours == null) instance.presencesCours = new HashSet<>();
                     if (instance.coursLiberesNotifies == null) instance.coursLiberesNotifies = new HashSet<>();
                     if (instance.jetonsSalles == null) instance.jetonsSalles = new HashMap<>();
+                    if (instance.reclamTechnicien == null) instance.reclamTechnicien = new HashMap<>();
+                    if (instance.reclamPhoto == null) instance.reclamPhoto = new HashMap<>();
+                    if (instance.reclamRepareLe == null) instance.reclamRepareLe = new HashMap<>();
                 } catch (Exception e) {
                     instance = null;
                 }

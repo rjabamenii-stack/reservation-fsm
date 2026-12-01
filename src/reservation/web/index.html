@@ -89,6 +89,13 @@
   .scanner-bloc { background: var(--bleu-clair); border-radius: 12px; padding: 16px; margin-bottom: 18px; text-align: center; }
   .scanner-bloc > button { font-size: 18px; padding: 14px 22px; }
   #scan-video { width: 100%; max-width: 420px; border-radius: 12px; margin-top: 14px; background: #000; display: block; margin-left: auto; margin-right: auto; }
+  .grille-tech { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; margin-top: 14px; }
+  .carte-tech { border: 1px solid #d7e2ee; border-left: 5px solid var(--orange); border-radius: 12px; padding: 14px 16px; background: #fff; }
+  .carte-tech.EN_COURS { border-left-color: var(--bleu); } .carte-tech.RESOLUE { border-left-color: var(--vert); }
+  .carte-tech h3 { margin: 0 0 4px; font-size: 22px; color: var(--bleu-fonce); }
+  .carte-tech .type { font-weight: 700; margin-bottom: 6px; }
+  .carte-tech small { color: var(--gris); display: block; margin: 6px 0 10px; }
+  .photo-apercu { max-width: 100%; border-radius: 10px; margin-top: 10px; display: block; }
   /* QR codes de présence */
   .grille-qr { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 14px; }
   .carte-qr { border: 2px solid var(--bleu); border-radius: 12px; padding: 14px; text-align: center; background: #fff; break-inside: avoid; }
@@ -276,6 +283,15 @@
     </div>
 
     <div id="a-utilisateurs" class="onglet cache">
+      <div class="carte"><h2>Créer un compte technicien</h2>
+        <form onsubmit="creerTechnicien(event)" class="grille">
+          <div><label>Nom</label><input id="t-nom" required></div>
+          <div><label>Prénom</label><input id="t-prenom" required></div>
+          <div><label>Email</label><input id="t-email" type="email" required></div>
+          <div><label>Mot de passe</label><input id="t-mdp" type="text" minlength="6" required></div>
+          <div style="align-self:end"><button>Créer le compte</button></div>
+        </form>
+      </div>
       <div class="carte"><h2>Gestion des utilisateurs</h2>
         <div class="table-scroll"><table><thead><tr><th>Nom</th><th>Email</th><th>Rôle</th><th>État</th><th></th></tr></thead>
         <tbody id="t-utilisateurs"></tbody></table></div></div>
@@ -317,6 +333,19 @@
       <div class="carte"><h2>Réclamations sur l’état des salles</h2>
         <div class="table-scroll"><table><thead><tr><th>Salle</th><th>Problème</th><th>Détail</th><th>Signalé par</th><th>Date</th><th>Statut</th><th></th></tr></thead>
         <tbody id="t-reclam"></tbody></table></div></div>
+    </div>
+  </section>
+  <section id="vue-technicien" class="cache">
+    <div class="carte">
+      <h2>Espace technicien · réclamations des salles</h2>
+      <p style="margin:-6px 0 14px;color:var(--gris)">Prenez en charge une réclamation, réparez, puis marquez-la « réparée » avec une photo de la salle :
+        l'étudiant qui l'a signalée et l'administration sont prévenus.</p>
+      <div class="onglets" id="tech-filtres">
+        <button data-f="OUVERTE" class="actif">À traiter</button>
+        <button data-f="EN_COURS">Mes interventions</button>
+        <button data-f="RESOLUE">Terminées</button>
+      </div>
+      <div class="grille-tech" id="grille-tech"></div>
     </div>
   </section>
 </main>
@@ -362,7 +391,7 @@ function message(texte, type = "succes") {
 const erreur = e => message(e.message, "erreur");
 
 function afficher(vue) {
-  ["vue-connexion", "vue-inscription", "vue-utilisateur", "vue-admin"].forEach(v => $(v).classList.toggle("cache", v !== vue));
+  ["vue-connexion", "vue-inscription", "vue-utilisateur", "vue-admin", "vue-technicien"].forEach(v => $(v).classList.toggle("cache", v !== vue));
   $("message").classList.add("cache");
 }
 
@@ -404,9 +433,10 @@ async function deconnexion() {
 }
 function demarrer() {
   $("entete-utilisateur").classList.remove("cache");
-  const roles = { ADMIN: "Administrateur", ENSEIGNANT: "Enseignant", ETUDIANT: "Étudiant" };
+  const roles = { ADMIN: "Administrateur", ENSEIGNANT: "Enseignant", ETUDIANT: "Étudiant", TECHNICIEN: "Technicien" };
   $("nom-utilisateur").textContent = `${moi.prenom} ${moi.nom} · ${roles[moi.role]}`;
   document.querySelectorAll(".seul-prof").forEach(b => b.classList.toggle("cache", moi.role !== "ENSEIGNANT"));
+  if (moi.role === "TECHNICIEN") { afficher("vue-technicien"); chargerTech().catch(erreur); return; }
   if (moi.role === "ADMIN") { afficher("vue-admin"); chargerDemandes().catch(erreur); chargerReclamAdmin().catch(() => {}); }
   else afficher("vue-utilisateur");
   traiterQr();
@@ -535,7 +565,7 @@ async function supprimerSalle(id) {
 }
 async function chargerUtilisateurs() {
   const l = await api("admin/utilisateurs");
-  const roles = { ADMIN: "Administrateur", ENSEIGNANT: "Enseignant", ETUDIANT: "Étudiant" };
+  const roles = { ADMIN: "Administrateur", ENSEIGNANT: "Enseignant", ETUDIANT: "Étudiant", TECHNICIEN: "Technicien" };
   $("t-utilisateurs").innerHTML = l.map(u => `<tr><td><b>${esc(u.prenom)} ${esc(u.nom)}</b></td><td>${esc(u.email)}</td><td>${roles[u.role]}</td>
       <td>${u.actif ? '<span class="statut ACCEPTEE">Actif</span>' : '<span class="statut REFUSEE">Bloqué</span>'}</td>
       <td class="actions">${u.role === "ADMIN" ? "" : `${u.actif ? `<button class="petit gris" onclick="etat(${u.id}, false)">Bloquer</button>`
@@ -690,7 +720,7 @@ async function chargerReclamUtilisateur() {
   majQuantite();
   const l = await api("mes-reclamations");
   $("t-mes-reclam").innerHTML = l.length ? l.map(c => `<tr><td><b>${esc(c.salle)}</b></td><td>${esc(c.typeLibelle)}</td><td>${detailReclam(c)}</td>
-      <td>${esc(c.date)}</td><td>${stReclam(c.statut)}</td><td>${esc(c.reponse || "")}</td></tr>`).join("")
+      <td>${esc(c.date)}</td><td>${stReclam(c.statut)}</td><td>${esc(c.reponse || "")}${infoTech(c)}</td></tr>`).join("")
     : `<tr><td colspan="6" class="vide">Aucune réclamation envoyée.</td></tr>`;
 }
 async function reclamer(e) {
@@ -707,7 +737,7 @@ async function chargerReclamAdmin() {
   const n = l.filter(c => c.statut !== "RESOLUE").length;
   $("b-reclam").innerHTML = "Réclamations" + (n ? `<span class="compteur">${n}</span>` : "");
   $("t-reclam").innerHTML = l.length ? l.map(c => `<tr><td><b>${esc(c.salle)}</b></td><td>${esc(c.typeLibelle)}</td><td>${detailReclam(c)}</td>
-      <td>${esc(c.utilisateur)}</td><td>${esc(c.date)}</td><td>${stReclam(c.statut)}${c.reponse ? `<br><small>${esc(c.reponse)}</small>` : ""}</td>
+      <td>${esc(c.utilisateur)}</td><td>${esc(c.date)}</td><td>${stReclam(c.statut)}${c.reponse ? `<br><small>${esc(c.reponse)}</small>` : ""}${infoTech(c)}</td>
       <td class="actions">${c.statut === "OUVERTE" ? `<button class="petit" onclick="statutReclam(${c.id}, 'EN_COURS')">Prendre en charge</button>` : ""}
         ${c.statut !== "RESOLUE" ? `<button class="vert petit" onclick="statutReclam(${c.id}, 'RESOLUE')">Résolue</button>` : ""}</td></tr>`).join("")
     : `<tr><td colspan="7" class="vide">Aucune réclamation.</td></tr>`;
@@ -719,6 +749,79 @@ async function statutReclam(id, statut) {
   catch (er) { erreur(er); }
 }
 const demanderTexte = q => Promise.resolve(prompt(q));
+
+// ---------- technicien (règle 13)
+const infoTech = c => (c.technicien ? `<br><small>Technicien : ${esc(c.technicien)}${c.repareLe ? " · réparé le " + esc(c.repareLe) : ""}</small>` : "")
+  + (c.photo ? `<br><button class="petit gris" onclick="voirPhoto(${c.id})">📷 Photo après réparation</button>` : "");
+let TECH_FILTRE = "OUVERTE";
+document.getElementById("tech-filtres").addEventListener("click", e => {
+  const b = e.target.closest("button[data-f]"); if (!b) return;
+  document.querySelectorAll("#tech-filtres button").forEach(x => x.classList.toggle("actif", x === b));
+  TECH_FILTRE = b.dataset.f; chargerTech().catch(erreur);
+});
+async function chargerTech() {
+  const l = (await api("tech/reclamations")).filter(c => c.statut === TECH_FILTRE
+    && (TECH_FILTRE === "OUVERTE" || c.technicienId === moi.id));
+  $("grille-tech").innerHTML = l.length ? l.map(c => `<div class="carte-tech ${c.statut}">
+      <h3>${esc(c.salle)}</h3><div class="type">${esc(c.typeLibelle)}</div><div>${detailReclam(c)}</div>
+      <small>Signalé par ${esc(c.utilisateur)} · ${esc(c.date)}</small>
+      ${c.statut === "OUVERTE" ? `<button onclick="prendreReclam(${c.id})">Prendre en charge</button>` : ""}
+      ${c.statut === "EN_COURS" ? `<button class="vert" onclick="formReparation(${c.id}, '${esc(c.salle).replace(/'/g, "\\'")}')">✓ Marquer réparé</button>` : ""}
+      ${c.statut === "RESOLUE" ? `<div>${esc(c.reponse || "")}</div>${c.photo ? `<button class="petit gris" style="margin-top:8px" onclick="voirPhoto(${c.id})">📷 Voir la photo</button>` : ""}` : ""}
+    </div>`).join("")
+    : `<p class="vide">${{ OUVERTE: "Aucune nouvelle réclamation.", EN_COURS: "Aucune intervention en cours.", RESOLUE: "Aucune réparation terminée." }[TECH_FILTRE]}</p>`;
+}
+async function prendreReclam(id) {
+  try { await api("tech/prendre", { id }); message("Réclamation prise en charge : l'étudiant est prévenu."); chargerTech(); } catch (e) { erreur(e); }
+}
+function fenetre(html) {
+  const d = document.createElement("div"); d.className = "qr-ok"; d.innerHTML = `<div style="max-width:520px;width:100%;text-align:left">${html}</div>`;
+  d.addEventListener("click", e => { if (e.target === d) d.remove(); });
+  document.body.appendChild(d); return d;
+}
+let PHOTO_REPARATION = null;
+function formReparation(id, salle) {
+  PHOTO_REPARATION = null;
+  fenetre(`<h2 style="margin-top:0">Réparation · ${esc(salle)}</h2>
+    <label>Qu'avez-vous fait ?</label><textarea id="rep-com" placeholder="Ex : 6 chaises ajoutées, data show remplacé…"></textarea>
+    <label style="margin-top:10px;display:block">Photo de la salle après réparation</label>
+    <input type="file" id="rep-photo" accept="image/*" capture="environment" onchange="lirePhoto(this)">
+    <img id="rep-apercu" class="photo-apercu cache" alt="Aperçu">
+    <div style="margin-top:14px;display:flex;gap:10px"><button class="vert" onclick="envoyerReparation(${id}, this)">Valider la réparation</button>
+      <button class="gris" onclick="this.closest('.qr-ok').remove()">Annuler</button></div>`);
+}
+function lirePhoto(input) {
+  const f = input.files[0]; if (!f) return;
+  const img = new Image();
+  img.onload = () => {                                   // réduction de la photo avant l'envoi
+    const k = Math.min(1, 1000 / Math.max(img.width, img.height));
+    const c = document.createElement("canvas"); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+    c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+    PHOTO_REPARATION = c.toDataURL("image/jpeg", 0.72);
+    $("rep-apercu").src = PHOTO_REPARATION; $("rep-apercu").classList.remove("cache");
+    URL.revokeObjectURL(img.src);
+  };
+  img.src = URL.createObjectURL(f);
+}
+async function envoyerReparation(id, bouton) {
+  if (!PHOTO_REPARATION) return erreur(new Error("Ajoutez une photo de la salle après réparation."));
+  bouton.disabled = true;
+  try {
+    await api("tech/repare", { id, commentaire: $("rep-com").value, photo: PHOTO_REPARATION });
+    bouton.closest(".qr-ok").remove(); message("Réparation enregistrée : l'étudiant et l'administration sont prévenus."); chargerTech();
+  } catch (e) { bouton.disabled = false; erreur(e); }
+}
+async function voirPhoto(id) {
+  try { const r = await api("reclamation-photo?id=" + id);
+    fenetre(`<h2 style="margin-top:0">Après réparation</h2><img class="photo-apercu" src="${r.photo}" alt="Photo après réparation">
+      <button style="margin-top:12px" onclick="this.closest('.qr-ok').remove()">Fermer</button>`);
+  } catch (e) { erreur(e); }
+}
+async function creerTechnicien(e) {
+  e.preventDefault();
+  try { await api("admin/creer-technicien", { nom: $("t-nom").value, prenom: $("t-prenom").value, email: $("t-email").value, motDePasse: $("t-mdp").value });
+    message("Compte technicien créé."); e.target.reset(); chargerUtilisateurs(); } catch (er) { erreur(er); }
+}
 
 // ---------- emplois du temps FSM et planning des salles
 const SEANCES_FSM = [["08:30", "10:00"], ["10:15", "11:45"], ["12:00", "13:30"], ["13:45", "15:15"], ["15:30", "17:00"], ["17:15", "18:45"]];

@@ -22,7 +22,7 @@ CREATE TABLE utilisateur (
     prenom        VARCHAR2(50)  NOT NULL,
     email         VARCHAR2(100) NOT NULL UNIQUE,
     mot_de_passe  VARCHAR2(64)  NOT NULL,
-    role          VARCHAR2(10)  NOT NULL CHECK (role IN ('ETUDIANT','ENSEIGNANT','ADMIN')),
+    role          VARCHAR2(10)  NOT NULL CHECK (role IN ('ETUDIANT','ENSEIGNANT','ADMIN','TECHNICIEN')),
     actif         NUMBER(1) DEFAULT 1 NOT NULL CHECK (actif IN (0,1))
 );
 

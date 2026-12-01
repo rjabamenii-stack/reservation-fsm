@@ -15,6 +15,7 @@ public class UtilisateurDAO {
         switch (role) {
             case ETUDIANT:   return new Etudiant(id, nom, prenom, email, mdp, actif);
             case ENSEIGNANT: return new Enseignant(id, nom, prenom, email, mdp, actif);
+            case TECHNICIEN: return new Technicien(id, nom, prenom, email, mdp, actif);
             default:         return new Administrateur(id, nom, prenom, email, mdp, actif);
         }
     }

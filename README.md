@@ -100,3 +100,10 @@ ne peut pas être signalé deux fois pour la même salle tant qu'il n'est pas r�
 - Chaque QR code contient un lien secret propre à la salle. En le scannant, l'enseignant (ou l'étudiant qui a réservé) ouvre le site,
   se connecte si besoin, et sa présence est confirmée automatiquement pour son cours ou sa réservation en cours dans cette salle.
 - Un QR code d'une autre salle ou un lien inventé est refusé : il faut être devant la bonne salle.
+
+## Technicien (règle 13)
+- Nouveau rôle TECHNICIEN : les comptes sont créés par l'administrateur (onglet « Utilisateurs » → « Créer un compte technicien »).
+- Espace technicien : « À traiter » (nouvelles réclamations), « Mes interventions », « Terminées ».
+- Le technicien prend en charge une réclamation (l'étudiant est prévenu), répare, puis la marque « réparée » avec un commentaire
+  et une photo de la salle après réparation (prise avec le téléphone). L'étudiant et l'administration reçoivent une notification
+  et peuvent voir la photo.
