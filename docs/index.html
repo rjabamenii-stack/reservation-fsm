@@ -40,6 +40,10 @@
   .statut { font-weight: 700; font-size: 12px; padding: 3px 8px; border-radius: 20px; white-space: nowrap; }
   .EN_ATTENTE { color: var(--orange); background: #fdf3e2; } .ACCEPTEE { color: var(--vert); background: #e5f4e9; }
   .REFUSEE { color: var(--rouge); background: #fbe9e7; } .ANNULEE { color: var(--gris); background: #eef0f3; }
+  .OUVERTE { color: var(--orange); background: #fdf3e2; } .EN_COURS { color: var(--bleu); background: var(--bleu-clair); } .RESOLUE { color: var(--vert); background: #e5f4e9; }
+  .probleme { display: block; color: #a8400a; font-size: 13px; font-weight: 600; margin-top: 3px; }
+  textarea { width: 100%; padding: 9px 10px; border: 1px solid #c8d1de; border-radius: 8px; font: inherit; min-height: 90px; resize: vertical; }
+  .compteur { background: var(--rouge); color: #fff; border-radius: 10px; font-size: 11px; padding: 1px 7px; margin-left: 5px; }
   .vide { color: var(--gris); text-align: center; padding: 26px; }
   .connexion { max-width: 420px; margin: 40px auto; }
   .connexion .carte > * + * { margin-top: 12px; }
@@ -116,6 +120,7 @@
       <button data-onglet="u-reserver" class="actif">Réserver une salle</button>
       <button data-onglet="u-mes">Mes réservations</button>
       <button data-onglet="u-notifs">Notifications</button>
+      <button data-onglet="u-reclam">Réclamations</button>
       <button data-onglet="u-profil">Mon profil</button>
     </div>
 
@@ -153,6 +158,25 @@
       <div class="carte"><h2>Notifications</h2><div id="l-notifs"></div></div>
     </div>
 
+    <div id="u-reclam" class="onglet cache">
+      <div class="carte">
+        <h2>Signaler un problème dans une salle</h2>
+        <form class="grille" style="grid-template-columns:repeat(auto-fit,minmax(230px,1fr))" onsubmit="reclamer(event)">
+          <div><label>Salle</label><select id="rc-salle" required></select></div>
+          <div><label>Problème</label><select id="rc-type" onchange="majQuantite()">
+            <option value="CHAISES">Chaises manquantes</option><option value="TABLES">Tables manquantes</option>
+            <option value="DATA_SHOW">Data show en panne</option><option value="CLIMATISATION">Climatisation / chauffage</option>
+            <option value="ELECTRICITE">Électricité / prises</option><option value="PROPRETE">Propreté</option>
+            <option value="AUTRE">Autre problème</option></select></div>
+          <div id="rc-bloc-qte"><label>Nombre manquant</label><input id="rc-qte" type="number" min="1" value="1"></div>
+          <div style="grid-column:1/-1"><label>Description</label><textarea id="rc-desc" placeholder="Ex : il manque 5 chaises au fond de la salle, les étudiants restent debout." required></textarea></div>
+          <div><button class="vert" style="width:100%">Envoyer la réclamation</button></div>
+        </form>
+      </div>
+      <div class="carte"><h2>Mes réclamations</h2>
+        <div class="table-scroll"><table><thead><tr><th>Salle</th><th>Problème</th><th>Détail</th><th>Date</th><th>Statut</th><th>Réponse</th></tr></thead>
+        <tbody id="t-mes-reclam"></tbody></table></div></div>
+    </div>
     <div id="u-profil" class="onglet cache"></div>
   </section>
 
@@ -163,6 +187,7 @@
       <button data-onglet="a-salles">Salles</button>
       <button data-onglet="a-utilisateurs">Utilisateurs</button>
       <button data-onglet="a-reservations">Toutes les réservations</button>
+      <button data-onglet="a-reclam" id="b-reclam">Réclamations</button>
       <button data-onglet="a-stats">Statistiques</button>
     </div>
 
@@ -192,6 +217,11 @@
         <tbody id="t-toutes"></tbody></table></div></div>
     </div>
 
+    <div id="a-reclam" class="onglet cache">
+      <div class="carte"><h2>Réclamations sur l’état des salles</h2>
+        <div class="table-scroll"><table><thead><tr><th>Salle</th><th>Problème</th><th>Détail</th><th>Signalé par</th><th>Date</th><th>Statut</th><th></th></tr></thead>
+        <tbody id="t-reclam"></tbody></table></div></div>
+    </div>
     <div id="a-stats" class="onglet cache">
       <div class="carte"><h2>Réservations acceptées par salle</h2>
         <div class="barres" id="g-barres"></div><div class="noms" id="g-noms"></div>
@@ -240,9 +270,10 @@ const DEMO = (() => {
     salles: [[6,"Salle A1","SALLE_COURS",40,"Tableau, Data show",false],[7,"Salle A2","SALLE_COURS",30,"Tableau",false],[8,"Labo Info 1","LABO",25,"25 PC, Data show",false],
              [9,"Labo Info 2","LABO",20,"20 PC",true],[10,"Amphi B","AMPHI",200,"Micro, Data show",false]]
             .map(([id,nom,type,capacite,equipements,enMaintenance]) => ({ id, nom, type, capacite, equipements, enMaintenance })),
-    res: [], notifs: [] });
+    res: [], notifs: [], recl: [] });
   let db, moiId = null;
   try { db = JSON.parse(localStorage.getItem("demo-reservation")) || init(); } catch (e) { db = init(); }
+  if (!db.recl) db.recl = [];
   const save = () => { try { localStorage.setItem("demo-reservation", JSON.stringify(db)); } catch (e) {} };
   const err = m => { throw new Error(m); };
   const user = id => db.users.find(u => u.id === id);
@@ -259,6 +290,11 @@ const DEMO = (() => {
   const refuser = (r, motif) => { r.statut = "REFUSEE"; r.motifRefus = motif; notifier(r.uid, `Votre réservation ${decrire(r)} est refusée. Motif : ${motif}`); };
   const moi = () => { const u = user(moiId); if (!u || !u.actif) err("Veuillez vous connecter."); return u; };
   const admin = () => { const u = moi(); if (u.role !== "ADMIN") err("Accès réservé à l'administrateur."); return u; };
+  const TYPES_PB = { CHAISES: "Chaises manquantes", TABLES: "Tables manquantes", DATA_SHOW: "Data show en panne", CLIMATISATION: "Climatisation / chauffage",
+                     ELECTRICITE: "Électricité / prises", PROPRETE: "Propreté", AUTRE: "Autre problème" };
+  const vueR = c => { const u = user(c.uid), s = salle(c.sid);
+    return { id: c.id, utilisateur: u ? u.prenom + " " + u.nom : "?", salleId: c.sid, salle: s ? s.nom : "?", type: c.type, typeLibelle: TYPES_PB[c.type],
+             quantite: c.quantite, description: c.description, date: c.date, statut: c.statut, reponse: c.reponse }; };
   const routes = {
     async connexion(p) { const u = db.users.find(x => x.email.toLowerCase() === (p.email || "").trim().toLowerCase());
       if (!u || u.mdp !== await sha(p.motDePasse || "")) err("Email ou mot de passe incorrect.");
@@ -299,6 +335,24 @@ const DEMO = (() => {
       r.statut = "ANNULEE"; return { ok: true }; },
     notifications() { const u = moi(); const l = db.notifs.filter(n => n.uid === u.id).reverse().map(n => ({ ...n }));
       db.notifs.forEach(n => { if (n.uid === u.id) n.lue = true; }); return l; },
+    salles() { moi(); return [...db.salles].sort((a, b) => a.nom.localeCompare(b.nom)); },
+    problemes() { moi(); return db.recl.filter(c => c.statut !== "RESOLUE").map(vueR); },
+    reclamer(p) { const u = moi(), s = salle(+p.salle); if (!s || !TYPES_PB[p.type]) err("Choisissez la salle et le type de problème.");
+      if ((p.description || "").trim().length < 10) err("Décrivez le problème (au moins 10 caractères).");
+      const avecQ = p.type === "CHAISES" || p.type === "TABLES";
+      if (avecQ && !(+p.quantite > 0)) err(`Indiquez le nombre de ${p.type === "CHAISES" ? "chaises" : "tables"} manquantes.`);
+      if (db.recl.some(c => c.statut !== "RESOLUE" && c.sid === s.id && c.type === p.type)) err(`Ce problème est déjà signalé pour ${s.nom} et il est en cours de traitement.`);
+      db.recl.push({ id: ++db.seq, uid: u.id, sid: s.id, type: p.type, quantite: avecQ ? +p.quantite : 0, description: p.description.trim(),
+                     date: new Date().toLocaleString("fr-FR").slice(0, 16), statut: "OUVERTE", reponse: null });
+      return { ok: true }; },
+    "mes-reclamations"() { const u = moi(); return db.recl.filter(c => c.uid === u.id).reverse().map(vueR); },
+    "admin/reclamations"() { admin(); return [...db.recl].reverse().map(vueR); },
+    "admin/reclamation-statut"(p) { admin(); const c = db.recl.find(x => x.id === +p.id);
+      if (!c) err("Réclamation introuvable."); if (c.statut === "RESOLUE") err("Cette réclamation est déjà résolue.");
+      if (!["EN_COURS", "RESOLUE"].includes(p.statut) || p.statut === c.statut) err("Changement de statut impossible.");
+      c.statut = p.statut; if ((p.reponse || "").trim()) c.reponse = p.reponse.trim();
+      notifier(c.uid, `Votre réclamation (${TYPES_PB[c.type]}, ${salle(c.sid).nom}) est ${p.statut === "EN_COURS" ? "prise en charge." : "résolue."}${(p.reponse || "").trim() ? " Réponse : " + p.reponse.trim() : ""}`);
+      return { ok: true }; },
     "admin/demandes"() { admin(); return db.res.filter(r => r.statut === "EN_ATTENTE").sort((a, b) => a.date.localeCompare(b.date) || a.debut.localeCompare(b.debut)).map(vue); },
     "admin/valider"(p) { admin(); const r = db.res.find(x => x.id === +p.id);
       if (!r || r.statut !== "EN_ATTENTE") err("Seules les demandes en attente peuvent être validées.");
@@ -317,11 +371,11 @@ const DEMO = (() => {
     "admin/salle-enregistrer"(p) { admin(); if (!p.nom.trim()) err("Le nom de la salle est obligatoire."); if (!(+p.capacite > 0)) err("La capacité doit être positive.");
       const v = { nom: p.nom.trim(), type: p.type, capacite: +p.capacite, equipements: p.equipements.trim(), enMaintenance: p.enMaintenance === "true" };
       if (p.id) Object.assign(salle(+p.id), v); else db.salles.push({ id: ++db.seq, ...v }); return { ok: true }; },
-    "admin/salle-supprimer"(p) { admin(); db.salles = db.salles.filter(s => s.id !== +p.id); db.res = db.res.filter(r => r.sid !== +p.id); return { ok: true }; },
+    "admin/salle-supprimer"(p) { admin(); db.salles = db.salles.filter(s => s.id !== +p.id); db.res = db.res.filter(r => r.sid !== +p.id); db.recl = db.recl.filter(c => c.sid !== +p.id); return { ok: true }; },
     "admin/utilisateurs"() { admin(); return [...db.users].sort((a, b) => a.role.localeCompare(b.role) || a.nom.localeCompare(b.nom)).map(pub); },
     "admin/utilisateur-etat"(p) { admin(); const u = user(+p.id); if (u.role === "ADMIN") err("Impossible de bloquer un administrateur."); u.actif = p.actif === "true"; return { ok: true }; },
     "admin/utilisateur-supprimer"(p) { admin(); const u = user(+p.id); if (u.role === "ADMIN") err("Impossible de supprimer un administrateur.");
-      db.users = db.users.filter(x => x.id !== u.id); db.res = db.res.filter(r => r.uid !== u.id); return { ok: true }; }
+      db.users = db.users.filter(x => x.id !== u.id); db.res = db.res.filter(r => r.uid !== u.id); db.recl = db.recl.filter(c => c.uid !== u.id); return { ok: true }; }
   };
   return async (chemin, donnees) => {
     const [route, q] = chemin.split("?");
@@ -356,7 +410,8 @@ document.querySelectorAll(".onglets").forEach(barre => barre.addEventListener("c
 
 function charger(onglet) {
   const f = { "u-mes": chargerMes, "u-notifs": chargerNotifs, "u-profil": chargerProfil, "a-demandes": chargerDemandes,
-              "a-salles": chargerSalles, "a-utilisateurs": chargerUtilisateurs, "a-reservations": chargerToutes, "a-stats": chargerStats }[onglet];
+              "a-salles": chargerSalles, "a-utilisateurs": chargerUtilisateurs, "a-reservations": chargerToutes, "a-stats": chargerStats,
+              "u-reclam": chargerReclamUtilisateur, "a-reclam": chargerReclamAdmin }[onglet];
   if (f) f().catch(erreur);
 }
 
@@ -383,7 +438,7 @@ function demarrer() {
   $("entete-utilisateur").classList.remove("cache");
   const roles = { ADMIN: "Administrateur", ENSEIGNANT: "Enseignant", ETUDIANT: "Étudiant" };
   $("nom-utilisateur").textContent = `${moi.prenom} ${moi.nom} · ${roles[moi.role]}`;
-  if (moi.role === "ADMIN") { afficher("vue-admin"); chargerDemandes().catch(erreur); }
+  if (moi.role === "ADMIN") { afficher("vue-admin"); chargerDemandes().catch(erreur); chargerReclamAdmin().catch(() => {}); }
   else afficher("vue-utilisateur");
 }
 
@@ -401,9 +456,11 @@ function initCreneaux() {
 async function rechercher(e) {
   e && e.preventDefault();
   try {
+    const problemes = await api("problemes");
+    const pb = id => problemes.filter(c => c.salleId === id).map(c => `<span class="probleme">⚠ ${esc(c.typeLibelle)}${c.quantite ? " (" + c.quantite + ")" : ""} – signalé</span>`).join("");
     const salles = await api("salles-libres?" + new URLSearchParams({ date: $("r-date").value, debut: $("r-debut").value,
                       fin: $("r-fin").value, type: $("r-type").value, participants: $("r-nb").value }));
-    $("t-libres").innerHTML = salles.length ? salles.map(s => `<tr><td><b>${esc(s.nom)}</b></td><td>${TYPES[s.type]}</td>
+    $("t-libres").innerHTML = salles.length ? salles.map(s => `<tr><td><b>${esc(s.nom)}</b>${pb(s.id)}</td><td>${TYPES[s.type]}</td>
         <td>${s.capacite} places</td><td>${esc(s.equipements)}</td>
         <td><button class="vert petit" onclick="reserver(${s.id}, '${esc(s.nom)}')">Réserver</button></td></tr>`).join("")
       : `<tr><td colspan="5" class="vide">Aucune salle libre pour ces critères.</td></tr>`;
@@ -529,6 +586,49 @@ async function chargerStats() {
   $("g-noms").innerHTML = l.map(s => `<div>${esc(s.salle)}</div>`).join("");
   $("t-stats").innerHTML = l.map(s => `<tr><td>${esc(s.salle)}</td><td>${s.nombre}</td><td>${s.heures} h</td></tr>`).join("");
 }
+
+// ---------- réclamations
+const ST_RECLAM = { OUVERTE: "Ouverte", EN_COURS: "En cours", RESOLUE: "Résolue" };
+const stReclam = s => `<span class="statut ${s}">${ST_RECLAM[s]}</span>`;
+const detailReclam = c => (c.quantite ? `<b>${c.quantite} manquante${c.quantite > 1 ? "s" : ""}</b><br>` : "") + esc(c.description);
+function majQuantite() { $("rc-bloc-qte").classList.toggle("cache", !["CHAISES", "TABLES"].includes($("rc-type").value)); }
+async function chargerReclamUtilisateur() {
+  const salles = await api("salles");
+  const choix = $("rc-salle").value;
+  $("rc-salle").innerHTML = salles.map(s => `<option value="${s.id}">${esc(s.nom)}</option>`).join("");
+  if (choix) $("rc-salle").value = choix;
+  majQuantite();
+  const l = await api("mes-reclamations");
+  $("t-mes-reclam").innerHTML = l.length ? l.map(c => `<tr><td><b>${esc(c.salle)}</b></td><td>${esc(c.typeLibelle)}</td><td>${detailReclam(c)}</td>
+      <td>${esc(c.date)}</td><td>${stReclam(c.statut)}</td><td>${esc(c.reponse || "")}</td></tr>`).join("")
+    : `<tr><td colspan="6" class="vide">Aucune réclamation envoyée.</td></tr>`;
+}
+async function reclamer(e) {
+  e.preventDefault();
+  try {
+    await api("reclamer", { salle: $("rc-salle").value, type: $("rc-type").value,
+      quantite: ["CHAISES", "TABLES"].includes($("rc-type").value) ? $("rc-qte").value : "", description: $("rc-desc").value });
+    $("rc-desc").value = ""; $("rc-qte").value = 1;
+    message("Réclamation envoyée : l'administrateur va la traiter."); chargerReclamUtilisateur();
+  } catch (er) { erreur(er); }
+}
+async function chargerReclamAdmin() {
+  const l = await api("admin/reclamations");
+  const n = l.filter(c => c.statut !== "RESOLUE").length;
+  $("b-reclam").innerHTML = "Réclamations" + (n ? `<span class="compteur">${n}</span>` : "");
+  $("t-reclam").innerHTML = l.length ? l.map(c => `<tr><td><b>${esc(c.salle)}</b></td><td>${esc(c.typeLibelle)}</td><td>${detailReclam(c)}</td>
+      <td>${esc(c.utilisateur)}</td><td>${esc(c.date)}</td><td>${stReclam(c.statut)}${c.reponse ? `<br><small>${esc(c.reponse)}</small>` : ""}</td>
+      <td class="actions">${c.statut === "OUVERTE" ? `<button class="petit" onclick="statutReclam(${c.id}, 'EN_COURS')">Prendre en charge</button>` : ""}
+        ${c.statut !== "RESOLUE" ? `<button class="vert petit" onclick="statutReclam(${c.id}, 'RESOLUE')">Résolue</button>` : ""}</td></tr>`).join("")
+    : `<tr><td colspan="7" class="vide">Aucune réclamation.</td></tr>`;
+}
+async function statutReclam(id, statut) {
+  const reponse = await demanderTexte(statut === "RESOLUE" ? "Réponse à l'étudiant (ex : 5 chaises ajoutées) :" : "Message (facultatif) :");
+  if (reponse === null) return;
+  try { await api("admin/reclamation-statut", { id, statut, reponse }); message("Réclamation mise à jour : l'auteur est notifié."); chargerReclamAdmin(); }
+  catch (er) { erreur(er); }
+}
+const demanderTexte = q => demander(q, true);
 
 // ---------- démarrage : session déjà ouverte ?
 initCreneaux();
