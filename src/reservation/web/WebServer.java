@@ -4,6 +4,7 @@ import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import reservation.controller.*;
 import reservation.model.*;
+import reservation.util.BaseEnLigne;
 import reservation.util.DBConnection;
 import reservation.util.EmploiDuTemps;
 
@@ -32,7 +33,8 @@ public class WebServer {
 
     public static void main(String[] args) throws IOException {
         int port = Integer.parseInt(Optional.ofNullable(System.getenv("PORT")).orElse("8080"));
-        System.out.println(DBConnection.estLocal() ? "Mode local (fichier)" : "Base Oracle connectée");
+        System.out.println(BaseEnLigne.active() ? "Site en ligne : données dans la base PostgreSQL"
+                : DBConnection.estLocal() ? "Mode local (fichier)" : "Base Oracle connectée");
         HttpServer serveur = HttpServer.create(new InetSocketAddress(port), 0);
         serveur.createContext("/", new WebServer()::traiter);
         serveur.start();
@@ -68,6 +70,7 @@ public class WebServer {
     private void envoyer(HttpExchange ex, int code, String type, byte[] corps) throws IOException {
         ex.getResponseHeaders().set("Content-Type", type);
         ex.getResponseHeaders().set("Cache-Control", "no-store");
+        if ("HEAD".equals(ex.getRequestMethod())) { ex.sendResponseHeaders(code, -1); ex.close(); return; }   // vérification de Render
         ex.sendResponseHeaders(code, corps.length);
         try (OutputStream os = ex.getResponseBody()) { os.write(corps); }
     }
