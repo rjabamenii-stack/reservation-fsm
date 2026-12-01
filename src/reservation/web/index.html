@@ -89,6 +89,9 @@
   .scanner-bloc { background: var(--bleu-clair); border-radius: 12px; padding: 16px; margin-bottom: 18px; text-align: center; }
   .scanner-bloc > button { font-size: 18px; padding: 14px 22px; }
   #scan-video { width: 100%; max-width: 420px; border-radius: 12px; margin-top: 14px; background: #000; display: block; margin-left: auto; margin-right: auto; }
+  .filtres { display: flex; gap: 8px; flex-wrap: wrap; }
+  .filtres button { background: #eef3f8; color: var(--bleu-fonce); border-radius: 999px; padding: 8px 16px; font-weight: 600; }
+  .filtres button.actif { background: var(--bleu); color: #fff; }
   .grille-tech { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; margin-top: 14px; }
   .carte-tech { border: 1px solid #d7e2ee; border-left: 5px solid var(--orange); border-radius: 12px; padding: 14px 16px; background: #fff; }
   .carte-tech.EN_COURS { border-left-color: var(--bleu); } .carte-tech.RESOLUE { border-left-color: var(--vert); }
@@ -336,17 +339,22 @@
     </div>
   </section>
   <section id="vue-technicien" class="cache">
-    <div class="carte">
-      <h2>Espace technicien · réclamations des salles</h2>
+    <div class="onglets">
+      <button data-onglet="t-reclam" class="actif">Réclamations</button>
+      <button data-onglet="t-profil">Mon profil</button>
+    </div>
+    <div id="t-reclam" class="onglet"><div class="carte">
+      <h2>Réclamations des salles</h2>
       <p style="margin:-6px 0 14px;color:var(--gris)">Prenez en charge une réclamation, réparez, puis marquez-la « réparée » avec une photo de la salle :
         l'étudiant qui l'a signalée et l'administration sont prévenus.</p>
-      <div class="onglets" id="tech-filtres">
+      <div class="filtres" id="tech-filtres">
         <button data-f="OUVERTE" class="actif">À traiter</button>
         <button data-f="EN_COURS">Mes interventions</button>
         <button data-f="RESOLUE">Terminées</button>
       </div>
       <div class="grille-tech" id="grille-tech"></div>
-    </div>
+    </div></div>
+    <div id="t-profil" class="onglet cache"></div>
   </section>
 </main>
 
@@ -405,7 +413,7 @@ document.querySelectorAll(".onglets").forEach(barre => barre.addEventListener("c
 }));
 
 function charger(onglet) {
-  const f = { "u-mes": chargerMes, "u-notifs": chargerNotifs, "u-profil": chargerProfil, "u-cours": chargerCours, "a-demandes": chargerDemandes,
+  const f = { "u-mes": chargerMes, "u-notifs": chargerNotifs, "u-profil": chargerProfil, "t-profil": chargerProfil, "t-reclam": chargerTech, "u-cours": chargerCours, "a-demandes": chargerDemandes,
               "a-salles": chargerSalles, "a-utilisateurs": chargerUtilisateurs, "a-reservations": chargerToutes,
               "u-reclam": chargerReclamUtilisateur, "a-reclam": chargerReclamAdmin, "a-qr": chargerQr,
               "u-planning": () => chargerPlanning("u-planning"), "a-planning": () => chargerPlanning("a-planning") }[onglet];
@@ -506,7 +514,7 @@ async function chargerNotifs() {
     : `<p class="vide">Aucune notification.</p>`;
 }
 async function chargerProfil() {
-  $("u-profil").innerHTML = `<div class="carte" style="max-width:460px"><h2>Mon profil</h2>
+  $(moi.role === "TECHNICIEN" ? "t-profil" : "u-profil").innerHTML = `<div class="carte" style="max-width:460px"><h2>Mon profil</h2>
     <form class="grille" style="grid-template-columns:1fr" onsubmit="enregistrerProfil(event)">
       <div><label>Nom</label><input id="p-nom" value="${esc(moi.nom)}" required></div>
       <div><label>Prénom</label><input id="p-prenom" value="${esc(moi.prenom)}" required></div>
