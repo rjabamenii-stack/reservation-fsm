@@ -149,6 +149,11 @@ public class WebServer {
                 envoyer(ex, 200, "application/json; charset=utf-8", EmploiDuTemps.get().getJson().getBytes(StandardCharsets.UTF_8));
                 return;
             }
+            if (chemin.equals("/fsm.jpg")) {                       // photo de la FSM (page d'accueil)
+                try (InputStream in = WebServer.class.getResourceAsStream("fsm.jpg")) {
+                    if (in != null) { envoyer(ex, 200, "image/jpeg", in.readAllBytes()); return; }
+                }
+            }
             if (!chemin.startsWith("/api/")) { page(ex); return; }
             Map<String, String> p = parametres(ex);
             String reponse = api(ex, chemin, p);

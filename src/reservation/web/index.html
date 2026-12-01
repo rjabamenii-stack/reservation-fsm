@@ -115,22 +115,109 @@
     #a-qr .pas-imprimer { display: none; }
     .grille-qr { grid-template-columns: repeat(3, 1fr); }
   }
+  /* page d'accueil */
+  .accueil-hero { position: relative; min-height: 78vh; display: flex; align-items: center; color: #fff;
+    background: linear-gradient(100deg, rgba(21,67,120,.96) 0%, rgba(21,67,120,.82) 45%, rgba(21,67,120,.25) 100%), url("fsm.jpg") center/cover; }
+  .accueil-hero .contenu { max-width: 1050px; margin: 0 auto; padding: 60px 24px; width: 100%; }
+  .accueil-hero .badge { display: inline-block; background: rgba(255,255,255,.16); border: 1px solid rgba(255,255,255,.35); border-radius: 999px; padding: 6px 14px; font-size: 14px; }
+  .accueil-hero h2 { color: #fff; font-size: clamp(36px, 6vw, 64px); line-height: 1.05; margin: 18px 0 12px; max-width: 720px; }
+  .accueil-hero p.accroche { font-size: clamp(18px, 2.4vw, 24px); max-width: 620px; opacity: .95; margin: 0 0 28px; }
+  .accueil-hero .boutons { display: flex; gap: 12px; flex-wrap: wrap; }
+  .accueil-hero .boutons button { font-size: 18px; padding: 14px 26px; border-radius: 10px; }
+  .btn-orange { background: #ff7a1a !important; }
+  .btn-contour { background: transparent !important; border: 2px solid #fff !important; }
+  .chiffres { display: flex; gap: 34px; flex-wrap: wrap; margin-top: 40px; }
+  .chiffres b { display: block; font-size: 38px; color: #ffb27a; line-height: 1; }
+  .chiffres span { opacity: .9; font-size: 15px; }
+  .accueil-bloc { max-width: 1050px; margin: 0 auto; padding: 56px 24px 10px; }
+  .accueil-bloc h3 { font-size: 30px; color: var(--bleu-fonce); margin: 0 0 6px; }
+  .accueil-bloc > p { color: var(--gris); margin: 0 0 24px; font-size: 17px; }
+  .cartes-accueil { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 16px; }
+  .carte-accueil { background: #fff; border-radius: 16px; padding: 22px; box-shadow: 0 6px 20px rgba(16,42,67,.07); border-top: 4px solid var(--bleu); }
+  .carte-accueil.probleme { border-top-color: #ff7a1a; }
+  .carte-accueil .icone { font-size: 34px; }
+  .carte-accueil h4 { margin: 10px 0 6px; font-size: 19px; color: var(--bleu-fonce); }
+  .carte-accueil p { margin: 0; color: #3e4c59; line-height: 1.45; font-weight: 400; font-size: 15.5px; }
+  .accueil-fin { text-align: center; padding: 56px 24px; }
+  .accueil-fin button { font-size: 18px; padding: 14px 30px; }
+  .accueil-pied { text-align: center; color: var(--gris); font-size: 14px; padding: 18px 24px 30px; border-top: 1px solid #e1e7ef; max-width: 1050px; margin: 0 auto; }
 </style>
 </head>
 <body>
 <header>
   <h1>Réservation de salles<small>Faculté des Sciences de Monastir</small></h1>
+  <div id="entete-visiteur"><button class="btn-orange petit" onclick="afficher('vue-connexion')">Se connecter</button></div>
   <div id="entete-utilisateur" class="cache" style="text-align:right">
     <span id="nom-utilisateur" style="margin-right:10px"></span>
     <button class="rouge petit" onclick="deconnexion()">Déconnexion</button>
   </div>
 </header>
 
+<!-- ====================== PAGE D'ACCUEIL ====================== -->
+<section id="vue-accueil" class="cache">
+  <div class="accueil-hero">
+    <div class="contenu">
+      <span class="badge">Faculté des Sciences de Monastir · Projet de génie logiciel</span>
+      <h2>Une salle prête, au bon moment.</h2>
+      <p class="accroche">Réservez une salle sans conflit, signalez une panne en un clic et ne perdez plus jamais une salle vide.</p>
+      <div class="boutons">
+        <button class="btn-orange" onclick="afficher('vue-connexion')">Se connecter</button>
+        <button class="btn-contour" onclick="afficher('vue-inscription')">Créer un compte</button>
+      </div>
+      <div class="chiffres">
+        <div><b>198</b><span>classes</span></div>
+        <div><b>125</b><span>salles réelles</span></div>
+        <div><b>3 400+</b><span>séances intégrées</span></div>
+        <div><b>15 min</b><span>pour confirmer sa présence</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="accueil-bloc">
+    <h3>Ce qu'on vit chaque semaine</h3>
+    <p>Trois situations réelles à la FSM, à l'origine du projet.</p>
+    <div class="cartes-accueil">
+      <div class="carte-accueil probleme"><div class="icone">🪑</div><h4>Jour de DS, pas de chaises</h4>
+        <p>Les étudiants cherchent des chaises dans les couloirs… sur le temps de l'épreuve.</p></div>
+      <div class="carte-accueil probleme"><div class="icone">📽️</div><h4>Data show en panne</h4>
+        <p>Le cours s'arrête au milieu. La panne était connue, mais personne ne savait à qui la signaler.</p></div>
+      <div class="carte-accueil probleme"><div class="icone">🚪</div><h4>Salle réservée… mais vide</h4>
+        <p>Le professeur est absent, la salle reste bloquée alors que d'autres groupes cherchent une place.</p></div>
+    </div>
+  </div>
+
+  <div class="accueil-bloc">
+    <h3>Ce que fait la plateforme</h3>
+    <p>Un seul site pour les étudiants, les enseignants, les techniciens et l'administration.</p>
+    <div class="cartes-accueil">
+      <div class="carte-accueil"><div class="icone">📅</div><h4>Vrais emplois du temps</h4>
+        <p>Les emplois du temps de la FSM sont intégrés : le planning de chaque salle, semaine A et B.</p></div>
+      <div class="carte-accueil"><div class="icone">⛔</div><h4>Zéro conflit</h4>
+        <p>Impossible de réserver une salle pendant un cours ou une autre réservation.</p></div>
+      <div class="carte-accueil"><div class="icone">📷</div><h4>QR code de présence</h4>
+        <p>L'enseignant scanne le QR code de la porte en arrivant : sa présence est confirmée.</p></div>
+      <div class="carte-accueil"><div class="icone">⏱️</div><h4>Salle libérée après 15 min</h4>
+        <p>Personne n'est venu ? La salle redevient libre et peut être réservée par d'autres.</p></div>
+      <div class="carte-accueil"><div class="icone">🛠️</div><h4>Réclamations + technicien</h4>
+        <p>Chaises, tables, data show : signalés, réparés et prouvés par une photo.</p></div>
+      <div class="carte-accueil"><div class="icone">✅</div><h4>Contrôle de l'administration</h4>
+        <p>Validation des demandes, gestion des salles, des comptes et des QR codes.</p></div>
+    </div>
+  </div>
+
+  <div class="accueil-fin">
+    <h3 style="font-size:28px;color:var(--bleu-fonce);margin:0 0 16px">Prêt à trouver votre salle ?</h3>
+    <button class="btn-orange" onclick="afficher('vue-connexion')">Se connecter</button>
+  </div>
+  <div class="accueil-pied">Projet de génie logiciel · LGLSI2 · Ameni Rjab, Youssef Jebabli, Sirine Azzouzi · FSM 2026–2027</div>
+</section>
+
 <main>
   <div id="message" class="message cache"></div>
 
   <!-- ====================== CONNEXION ====================== -->
   <section id="vue-connexion" class="connexion">
+    <p><a href="#" onclick="afficher('vue-accueil');return false">← Retour à l'accueil</a></p>
     <div class="carte">
       <h2>Connexion</h2>
       <form onsubmit="connexion(event)">
@@ -145,6 +232,7 @@
   </section>
 
   <section id="vue-inscription" class="connexion cache">
+    <p><a href="#" onclick="afficher('vue-accueil');return false">← Retour à l'accueil</a></p>
     <div class="carte">
       <h2>Créer un compte</h2>
       <form onsubmit="inscription(event)">
@@ -399,7 +487,10 @@ function message(texte, type = "succes") {
 const erreur = e => message(e.message, "erreur");
 
 function afficher(vue) {
-  ["vue-connexion", "vue-inscription", "vue-utilisateur", "vue-admin", "vue-technicien"].forEach(v => $(v).classList.toggle("cache", v !== vue));
+  ["vue-accueil", "vue-connexion", "vue-inscription", "vue-utilisateur", "vue-admin", "vue-technicien"].forEach(v => $(v).classList.toggle("cache", v !== vue));
+  document.querySelector("main").classList.toggle("cache", vue === "vue-accueil");
+  $("entete-visiteur").classList.toggle("cache", !!moi || vue === "vue-connexion");
+  window.scrollTo(0, 0);
   $("message").classList.add("cache");
 }
 
@@ -437,7 +528,7 @@ async function inscription(e) {
 }
 async function deconnexion() {
   await api("deconnexion", {}); moi = null;
-  $("entete-utilisateur").classList.add("cache"); afficher("vue-connexion");
+  $("entete-utilisateur").classList.add("cache"); afficher("vue-accueil");
 }
 function demarrer() {
   $("entete-utilisateur").classList.remove("cache");
@@ -930,7 +1021,8 @@ function reserverCreneau(salle, date, debut, fin) {
 // ---------- démarrage : session déjà ouverte ?
 if (!/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) $("comptes-demo").remove();   // site en ligne : pas de comptes de test
 initCreneaux();
-api("moi").then(u => { moi = u; demarrer(); }).catch(() => afficher("vue-connexion"));
+api("moi").then(u => { moi = u; demarrer(); })
+  .catch(() => afficher(new URLSearchParams(location.search).get("presence") ? "vue-connexion" : "vue-accueil"));   // QR code : connexion directe
 </script>
 </body>
 </html>
