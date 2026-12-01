@@ -100,6 +100,17 @@
   .carte-tech small { color: var(--gris); display: block; margin: 6px 0 10px; }
   .photo-apercu { max-width: 100%; border-radius: 10px; margin-top: 10px; display: block; }
   /* QR codes de présence */
+  .clubs { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
+  .club { border: 1px solid var(--bord); border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 8px; }
+  .club h3 { margin: 0; font-size: 17px; color: var(--bleu); }
+  .club p { margin: 0; color: #3e4c59; line-height: 1.45; flex: 1; }
+  .club small { color: var(--gris); }
+  .evt { display: grid; grid-template-columns: 74px 1fr auto; gap: 14px; align-items: center; padding: 14px 0; border-bottom: 1px solid var(--bord); }
+  .evt-date { text-align: center; background: #fff3e8; color: #c2560c; border-radius: 10px; padding: 8px 4px; font-weight: 700; line-height: 1.15; }
+  .evt-date b { display: block; font-size: 24px; }
+  .evt h3 { margin: 0 0 3px; font-size: 16px; }
+  .evt small { color: var(--gris); }
+  @media (max-width: 560px) { .evt { grid-template-columns: 64px 1fr; } .evt > div:last-child { grid-column: 1 / -1; } }
   .grille-qr { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 14px; }
   .carte-qr { border: 2px solid var(--bleu); border-radius: 12px; padding: 14px; text-align: center; background: #fff; break-inside: avoid; }
   .carte-qr b { display: block; font-size: 22px; color: var(--bleu-fonce); }
@@ -242,6 +253,7 @@
       <div class="fonction"><div class="ic">📷</div><div><h4>Présence par QR code</h4><p>L'enseignant scanne le QR code collé sur la porte en arrivant.</p></div></div>
       <div class="fonction"><div class="ic">⏱️</div><div><h4>Salle libérée après 15 minutes</h4><p>Si personne ne confirme sa présence, la salle redevient libre pour les autres.</p></div></div>
       <div class="fonction"><div class="ic">🛠️</div><div><h4>Réclamations suivies par un technicien</h4><p>Chaises, tables, data show : signalés, réparés, et une photo le prouve.</p></div></div>
+      <div class="fonction"><div class="ic">🎉</div><div><h4>Les clubs de la FSM</h4><p>Chaque club organise ses événements dans les salles libres, et les étudiants s'inscrivent en un clic.</p></div></div>
       <div class="fonction"><div class="ic">🏛️</div><div><h4>Le contrôle de l'administration</h4><p>Validation des demandes, gestion des salles, des comptes et des QR codes.</p></div></div>
     </div>
   </div>
@@ -270,7 +282,7 @@
     <h3>Pour chaque profil</h3>
     <p>Chacun a son espace et ses outils.</p>
     <div class="profils">
-      <div class="profil"><div class="ic">🎓</div><h4>Étudiant</h4><ul><li>Trouver une salle pour réviser</li><li>Consulter le planning des salles</li><li>Signaler un problème</li></ul></div>
+      <div class="profil"><div class="ic">🎓</div><h4>Étudiant</h4><ul><li>Trouver une salle pour réviser</li><li>Consulter le planning des salles</li><li>Signaler un problème</li><li>Rejoindre un club</li></ul></div>
       <div class="profil"><div class="ic">👨‍🏫</div><h4>Enseignant</h4><ul><li>Réserver un rattrapage</li><li>Voir ses cours du jour</li><li>Scanner le QR code de présence</li></ul></div>
       <div class="profil"><div class="ic">🛠️</div><h4>Technicien</h4><ul><li>Recevoir les réclamations</li><li>Réparer et ajouter une photo</li><li>Prévenir l'étudiant</li></ul></div>
       <div class="profil"><div class="ic">🏛️</div><h4>Administration</h4><ul><li>Valider les demandes</li><li>Gérer les salles et les comptes</li><li>Imprimer les QR codes</li></ul></div>
@@ -328,6 +340,7 @@
       <button data-onglet="u-mes">Mes réservations</button>
       <button data-onglet="u-notifs">Notifications</button>
       <button data-onglet="u-planning">Planning des salles</button>
+      <button data-onglet="u-clubs">Clubs</button>
       <button data-onglet="u-reclam">Réclamations</button>
       <button data-onglet="u-profil">Mon profil</button>
     </div>
@@ -397,6 +410,33 @@
         <div class="legende"><span style="--c:#dbe7f8">Cours (emploi du temps FSM)</span><span style="--c:#fdeee0">Réservation sur la plateforme</span><span style="--c:#eef7f0">Libre (cliquez pour réserver)</span></div>
       </div>
     </div>
+    <div id="u-clubs" class="onglet cache">
+      <div class="carte"><h2>Événements des clubs</h2>
+        <p style="margin:-6px 0 6px;color:var(--gris)">Formations, conférences, compétitions : inscrivez-vous pour réserver votre place.</p>
+        <div id="l-evenements"></div></div>
+      <div class="carte cache" id="c-organiser"><h2>Organiser un événement</h2>
+        <form class="grille" onsubmit="clubSallesLibres(event)">
+          <div><label>Club</label><select id="o-club"></select></div>
+          <div style="grid-column:span 2"><label>Titre de l'événement</label><input id="o-titre" placeholder="Ex : Atelier Git et GitHub" required></div>
+          <div><label>Date</label><input id="o-date" type="date" required></div>
+          <div><label>De</label><select id="o-debut"></select></div>
+          <div><label>À</label><select id="o-fin"></select></div>
+          <div><label>Places</label><input id="o-nb" type="number" min="1" value="30" required></div>
+          <div><button style="width:100%">Voir les salles libres</button></div>
+        </form>
+        <div class="table-scroll" style="margin-top:12px"><table><thead><tr><th>Salle</th><th>Type</th><th>Capacité</th><th>Équipements</th><th></th></tr></thead>
+          <tbody id="t-club-libres"><tr><td colspan="5" class="vide">Remplissez le formulaire pour voir les salles libres.</td></tr></tbody></table></div>
+      </div>
+      <div class="carte"><h2>Les clubs de la FSM</h2><div id="l-clubs" class="clubs"></div></div>
+      <div class="carte"><h2>Créer un club</h2>
+        <p style="margin:-6px 0 12px;color:var(--gris)">Votre demande est envoyée à l'administration. Une fois le club validé, vous pourrez organiser des événements dans les salles de la FSM.</p>
+        <form class="grille" onsubmit="creerClub(event)">
+          <div><label>Nom du club</label><input id="cl-nom" placeholder="Ex : Club Robotique FSM" required></div>
+          <div style="grid-column:span 2"><label>En une phrase</label><input id="cl-desc" placeholder="Ex : Ateliers Arduino et compétitions de robots" required></div>
+          <div><button style="width:100%">Envoyer la demande</button></div>
+        </form></div>
+    </div>
+
     <div id="u-reclam" class="onglet cache">
       <div class="carte">
         <h2>Signaler un problème dans une salle</h2>
@@ -429,6 +469,7 @@
       <button data-onglet="a-planning">Planning des salles</button>
       <button data-onglet="a-reclam" id="b-reclam">Réclamations</button>
       <button data-onglet="a-qr">QR codes des salles</button>
+      <button data-onglet="a-clubs">Clubs</button>
     </div>
 
     <div id="a-demandes" class="onglet">
@@ -490,6 +531,15 @@
         </div>
         <div class="grille-qr" id="grille-qr"></div>
       </div>
+    </div>
+
+    <div id="a-clubs" class="onglet cache">
+      <div class="carte"><h2>Demandes de création de club</h2>
+        <div class="table-scroll"><table><thead><tr><th>Club</th><th>Description</th><th>Demandé par</th><th></th></tr></thead>
+        <tbody id="t-clubs-attente"></tbody></table></div></div>
+      <div class="carte"><h2>Clubs validés</h2>
+        <div class="table-scroll"><table><thead><tr><th>Club</th><th>Description</th><th>Responsable</th><th>Membres</th></tr></thead>
+        <tbody id="t-clubs"></tbody></table></div></div>
     </div>
 
     <div id="a-reclam" class="onglet cache">
@@ -578,9 +628,81 @@ document.querySelectorAll(".onglets").forEach(barre => barre.addEventListener("c
 function charger(onglet) {
   const f = { "u-mes": chargerMes, "u-notifs": chargerNotifs, "u-profil": chargerProfil, "t-profil": chargerProfil, "t-reclam": chargerTech, "u-cours": chargerCours, "a-demandes": chargerDemandes,
               "a-salles": chargerSalles, "a-utilisateurs": chargerUtilisateurs, "a-reservations": chargerToutes,
-              "u-reclam": chargerReclamUtilisateur, "a-reclam": chargerReclamAdmin, "a-qr": chargerQr,
+              "u-reclam": chargerReclamUtilisateur, "a-reclam": chargerReclamAdmin, "a-qr": chargerQr, "u-clubs": chargerClubs, "a-clubs": chargerClubsAdmin,
               "u-planning": () => chargerPlanning("u-planning"), "a-planning": () => chargerPlanning("a-planning") }[onglet];
   if (f) f().catch(erreur);
+}
+
+
+// ---------- clubs de la FSM (règle 14)
+const MOIS_COURTS = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
+async function chargerClubs() {
+  const [clubs, evts] = await Promise.all([api("clubs"), api("clubs/evenements")]);
+  $("l-evenements").innerHTML = evts.length ? evts.map(e => {
+    const [a, m, j] = e.date.split("-"), complet = e.inscrits >= e.places;
+    const action = e.statut !== "ACCEPTEE" ? `<span class="statut EN_ATTENTE">En attente de validation</span>`
+      : e.inscrit ? `<button class="vert petit" onclick="participer(${e.id})">✓ Inscrit</button>`
+      : complet ? `<span class="statut ANNULEE">Complet</span>` : `<button class="petit" onclick="participer(${e.id})">Je participe</button>`;
+    return `<div class="evt"><div class="evt-date"><b>${+j}</b>${MOIS_COURTS[+m - 1]}</div>
+      <div><h3>${esc(e.titre)}</h3><small>${esc(e.club)} · ${e.debut} – ${e.fin} · salle ${esc(e.salle)} · ${e.inscrits}/${e.places} inscrits</small></div>
+      <div>${action}</div></div>`; }).join("")
+    : `<p class="vide">Aucun événement prévu pour le moment.</p>`;
+  $("l-clubs").innerHTML = clubs.length ? clubs.map(c => `<div class="club"><h3>${esc(c.nom)}</h3><p>${esc(c.description)}</p>
+      <small>Responsable : ${esc(c.responsable)} · ${c.membres} membre${c.membres > 1 ? "s" : ""}</small>
+      <div>${!c.valide ? `<span class="statut EN_ATTENTE">En attente de validation</span>`
+        : c.estResponsable ? `<span class="statut ACCEPTEE">Vous êtes responsable</span>`
+        : `<button class="petit ${c.membre ? "gris" : ""}" onclick="rejoindreClub(${c.id})">${c.membre ? "Quitter le club" : "Rejoindre"}</button>`}</div></div>`).join("")
+    : `<p class="vide">Aucun club pour le moment. Créez le premier !</p>`;
+  const miens = clubs.filter(c => c.estResponsable && c.valide);
+  $("c-organiser").classList.toggle("cache", !miens.length);
+  if (miens.length) {
+    const garder = $("o-club").value;
+    $("o-club").innerHTML = miens.map(c => `<option value="${c.id}">${esc(c.nom)}</option>`).join("");
+    if (garder) $("o-club").value = garder;
+    if (!$("o-debut").options.length) { $("o-debut").innerHTML = $("r-debut").innerHTML; $("o-fin").innerHTML = $("r-fin").innerHTML; $("o-fin").selectedIndex = Math.min(2, $("o-fin").options.length - 1); }
+    if (!$("o-date").value) $("o-date").value = $("r-date").value || dateLocale(new Date());
+  }
+}
+async function creerClub(e) {
+  e.preventDefault();
+  try { await api("clubs/creer", { nom: $("cl-nom").value, description: $("cl-desc").value });
+    $("cl-nom").value = $("cl-desc").value = ""; message("Demande envoyée : l'administration va valider votre club."); chargerClubs(); } catch (er) { erreur(er); }
+}
+async function rejoindreClub(id) {
+  try { const r = await api("clubs/rejoindre", { id }); message(r.membre ? "Bienvenue dans le club ! Vous serez prévenu de ses événements." : "Vous avez quitté le club."); chargerClubs(); } catch (er) { erreur(er); }
+}
+async function participer(id) {
+  try { const r = await api("clubs/participer", { id }); message(r.inscrit ? "Inscription enregistrée." : "Inscription annulée."); chargerClubs(); } catch (er) { erreur(er); }
+}
+async function clubSallesLibres(e) {
+  e.preventDefault();
+  try {
+    const l = await api("salles-libres", { date: $("o-date").value, debut: $("o-debut").value, fin: $("o-fin").value, participants: $("o-nb").value });
+    $("t-club-libres").innerHTML = l.length ? l.map(s => `<tr><td><b>${esc(s.nom)}</b></td><td>${TYPES[s.type]}</td><td>${s.capacite}</td><td>${esc(s.equipements)}</td>
+      <td><button class="vert petit" onclick="organiser(${s.id})">Choisir</button></td></tr>`).join("")
+      : `<tr><td colspan="5" class="vide">Aucune salle libre sur ce créneau.</td></tr>`;
+  } catch (er) { erreur(er); }
+}
+async function organiser(salle) {
+  try {
+    const r = await api("clubs/organiser", { club: $("o-club").value, titre: $("o-titre").value, date: $("o-date").value,
+      debut: $("o-debut").value, fin: $("o-fin").value, participants: $("o-nb").value, salle });
+    message(r.statut === "ACCEPTEE" ? "Événement confirmé : les membres du club sont prévenus." : "Demande envoyée : l'événement sera publié après validation de l'administration.");
+    $("o-titre").value = ""; $("t-club-libres").innerHTML = `<tr><td colspan="5" class="vide">Remplissez le formulaire pour voir les salles libres.</td></tr>`; chargerClubs();
+  } catch (er) { erreur(er); }
+}
+async function chargerClubsAdmin() {
+  const clubs = await api("clubs"), att = clubs.filter(c => !c.valide), ok = clubs.filter(c => c.valide);
+  $("t-clubs-attente").innerHTML = att.length ? att.map(c => `<tr><td><b>${esc(c.nom)}</b></td><td>${esc(c.description)}</td><td>${esc(c.responsable)}</td>
+      <td class="actions"><button class="vert petit" onclick="validerClub(${c.id})">Valider</button> <button class="rouge petit" onclick="refuserClub(${c.id})">Refuser</button></td></tr>`).join("")
+    : `<tr><td colspan="4" class="vide">Aucune demande en attente.</td></tr>`;
+  $("t-clubs").innerHTML = ok.length ? ok.map(c => `<tr><td><b>${esc(c.nom)}</b></td><td>${esc(c.description)}</td><td>${esc(c.responsable)}</td><td>${c.membres}</td></tr>`).join("")
+    : `<tr><td colspan="4" class="vide">Aucun club validé.</td></tr>`;
+}
+async function validerClub(id) { try { await api("admin/club-valider", { id }); message("Club validé : le responsable est prévenu."); chargerClubsAdmin(); } catch (er) { erreur(er); } }
+async function refuserClub(id) {
+  const motif = prompt("Motif du refus :"); if (motif === null) return;
+  try { await api("admin/club-refuser", { id, motif }); message("Demande de club refusée."); chargerClubsAdmin(); } catch (er) { erreur(er); }
 }
 
 // ---------- connexion

@@ -33,6 +33,10 @@ public class LocalStore implements Serializable {
     public Map<Integer, Integer> reclamTechnicien = new HashMap<>();
     public Map<Integer, String> reclamPhoto = new HashMap<>();
     public Map<Integer, String> reclamRepareLe = new HashMap<>();
+    /** Clubs de la FSM ; réservation -> club qui organise l'événement ; événement -> étudiants inscrits. */
+    public List<Club> clubs = new ArrayList<>();
+    public Map<Integer, Integer> reservClub = new HashMap<>();
+    public Map<Integer, Set<Integer>> participants = new HashMap<>();
     private int compteur = 0;
 
     private LocalStore() { }
@@ -54,6 +58,9 @@ public class LocalStore implements Serializable {
                     if (instance.reclamTechnicien == null) instance.reclamTechnicien = new HashMap<>();
                     if (instance.reclamPhoto == null) instance.reclamPhoto = new HashMap<>();
                     if (instance.reclamRepareLe == null) instance.reclamRepareLe = new HashMap<>();
+                    if (instance.clubs == null) instance.clubs = new ArrayList<>();
+                    if (instance.reservClub == null) instance.reservClub = new HashMap<>();
+                    if (instance.participants == null) instance.participants = new HashMap<>();
                 } catch (Exception e) {
                     instance = null;
                 }

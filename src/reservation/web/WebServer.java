@@ -29,6 +29,7 @@ public class WebServer {
     private final ReservationController resCtrl = new ReservationController();
     private final AdminController adminCtrl = new AdminController();
     private final ReclamationController reclCtrl = new ReclamationController();
+    private final ClubController clubCtrl = new ClubController();
     private final PresenceCoursController presence = new PresenceCoursController();
     private final Map<String, Integer> sessions = new HashMap<>();   // jeton -> id utilisateur
     private final SecureRandom random = new SecureRandom();
@@ -137,6 +138,26 @@ public class WebServer {
     private Utilisateur utilisateurParId(int id) throws Exception {
         for (Utilisateur u : adminCtrl.listerUtilisateurs()) if (u.getId() == id) return u;
         throw new Erreur(404, "Utilisateur introuvable.");
+    }
+
+    // ----- clubs
+    private String clubJson(Club c, Utilisateur u) throws Exception {
+        String resp = "";
+        for (Utilisateur x : adminCtrl.listerUtilisateurs()) if (x.getId() == c.getResponsableId()) resp = x.getNomComplet();
+        return "{\"id\":" + c.getId() + ",\"nom\":" + Json.str(c.getNom()) + ",\"description\":" + Json.str(c.getDescription())
+                + ",\"responsable\":" + Json.str(resp) + ",\"valide\":" + c.isValide() + ",\"membres\":" + c.getMembres().size()
+                + ",\"membre\":" + c.getMembres().contains(u.getId()) + ",\"estResponsable\":" + (c.getResponsableId() == u.getId()) + "}";
+    }
+
+    private String evenementJson(Reservation r, Utilisateur u) {
+        Club c = clubCtrl.clubDe(r);
+        java.util.Set<Integer> ins = clubCtrl.inscrits(r);
+        return "{\"id\":" + r.getId() + ",\"club\":" + Json.str(c.getNom()) + ",\"clubId\":" + c.getId() + ",\"titre\":" + Json.str(ClubController.titre(r))
+                + ",\"salle\":" + Json.str(r.getSalle().getNom()) + ",\"date\":" + Json.str(r.getDate().toString())
+                + ",\"debut\":" + Json.str(r.getHeureDebut().toString()) + ",\"fin\":" + Json.str(r.getHeureFin().toString())
+                + ",\"statut\":" + Json.str(r.getStatut().name()) + ",\"places\":" + r.getNbParticipants()
+                + ",\"inscrits\":" + ins.size() + ",\"inscrit\":" + ins.contains(u.getId())
+                + ",\"organisateur\":" + (c.getResponsableId() == u.getId()) + "}";
     }
 
     private static final String OK = "{\"ok\":true}";
@@ -407,13 +428,65 @@ public class WebServer {
                 return OK;
             }
 
+            // ----- clubs (règle 14)
+            case "/api/clubs": {
+                Utilisateur u = connecte(ex);
+                StringBuilder sb = new StringBuilder("[");
+                for (Club c : clubCtrl.clubs())
+                    if (c.isValide() || c.getResponsableId() == u.getId() || u.getRole() == Role.ADMIN) {
+                        if (sb.length() > 1) sb.append(',');
+                        sb.append(clubJson(c, u));
+                    }
+                return sb.append(']').toString();
+            }
+            case "/api/clubs/evenements": {
+                Utilisateur u = connecte(ex);
+                StringBuilder sb = new StringBuilder("[");
+                for (Reservation r : clubCtrl.evenements()) {
+                    if (r.getStatut() != Statut.ACCEPTEE && u.getRole() != Role.ADMIN && clubCtrl.clubDe(r).getResponsableId() != u.getId()) continue;
+                    if (sb.length() > 1) sb.append(',');
+                    sb.append(evenementJson(r, u));
+                }
+                return sb.append(']').toString();
+            }
+            case "/api/clubs/creer": {
+                Utilisateur u = connecte(ex);
+                clubCtrl.demander(u, texte(p, "nom"), texte(p, "description"));
+                return OK;
+            }
+            case "/api/clubs/rejoindre": {
+                Utilisateur u = connecte(ex);
+                return "{\"membre\":" + clubCtrl.rejoindre(u, clubCtrl.club(entier(p, "id"))) + "}";
+            }
+            case "/api/clubs/organiser": {
+                Utilisateur u = connecte(ex);
+                LocalDate d; LocalTime deb, fin;
+                try { d = LocalDate.parse(p.get("date")); deb = LocalTime.parse(p.get("debut")); fin = LocalTime.parse(p.get("fin")); }
+                catch (Exception e) { throw new Erreur(400, "Date ou heure invalide."); }
+                Statut s = clubCtrl.organiser(u, clubCtrl.club(entier(p, "club")), salleParId(entier(p, "salle")), d, deb, fin,
+                        entier(p, "participants"), texte(p, "titre"));
+                return "{\"statut\":" + Json.str(s.name()) + "}";
+            }
+            case "/api/clubs/participer": {
+                Utilisateur u = connecte(ex);
+                return "{\"inscrit\":" + clubCtrl.participer(u, reservationParId(entier(p, "id"))) + "}";
+            }
+            case "/api/admin/club-valider":
+                admin(ex);
+                clubCtrl.valider(clubCtrl.club(entier(p, "id")));
+                return OK;
+            case "/api/admin/club-refuser":
+                admin(ex);
+                clubCtrl.refuser(clubCtrl.club(entier(p, "id")), texte(p, "motif"));
+                return OK;
+
             // ----- administrateur
             case "/api/admin/demandes":
                 admin(ex);
                 return Json.liste(resCtrl.demandesEnAttente(), Json::reservation);
             case "/api/admin/valider":
                 admin(ex);
-                resCtrl.valider(reservationParId(entier(p, "id")));
+                { Reservation r = reservationParId(entier(p, "id")); resCtrl.valider(r); clubCtrl.apresValidation(r); }
                 return OK;
             case "/api/admin/refuser":
                 admin(ex);

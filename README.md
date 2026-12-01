@@ -107,3 +107,11 @@ ne peut pas être signalé deux fois pour la même salle tant qu'il n'est pas r�
 - Le technicien prend en charge une réclamation (l'étudiant est prévenu), répare, puis la marque « réparée » avec un commentaire
   et une photo de la salle après réparation (prise avec le téléphone). L'étudiant et l'administration reçoivent une notification
   et peuvent voir la photo.
+
+
+## Règle 14 : les clubs de la FSM
+
+- Un étudiant ou un enseignant demande la création d'un club (nom + description) ; l'administration le valide ou le refuse (onglet **Clubs**).
+- Les étudiants rejoignent un club en un clic et sont prévenus de ses événements.
+- Le responsable organise un événement : il choisit une salle libre ; la réservation suit toutes les règles (conflits, emploi du temps, capacité, validation par l'administration).
+- Une fois l'événement accepté, les membres reçoivent une notification et chacun peut s'inscrire, dans la limite des places prévues.
